@@ -18,6 +18,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
     def log_message(self, fmt, *args):
         pass
+    # Dev-only: POST /__save/<name> writes the body to dev/audit/out/<name> (used by dev/audit.html).
+    def do_POST(self):
+        import re
+        m = re.fullmatch(r'/__save/([A-Za-z0-9_.-]{1,80})', self.path)
+        if not m or m.group(1).startswith('.'):
+            self.send_error(404); return
+        n = int(self.headers.get('Content-Length') or 0)
+        if n > 20_000_000:
+            self.send_error(413); return
+        out = os.path.join(ROOT, 'dev', 'audit', 'out')
+        os.makedirs(out, exist_ok=True)
+        with open(os.path.join(out, m.group(1)), 'wb') as f:
+            f.write(self.rfile.read(n))
+        self.send_response(204); self.end_headers()
 
 if __name__ == '__main__':
     print(f'Bloom dev server: http://localhost:{PORT}', flush=True)

@@ -28,7 +28,21 @@
 //   th1 sh1 ft1   near leg: thigh hip→knee, shin knee→ankle, foot ankle→toe (ft 90 = flat, pointing forward)
 //   th2 sh2 ft2   far leg            (side view: 1 = near/bright, 2 = far/dim)
 //   ua1 fa1 ua2 fa2  upper arm shoulder→elbow, forearm elbow→hand (hand is the end of the forearm)
-//   L_<seg>  length multiplier for foreshortening, e.g. L_ua1: 0.3 when the arm points at the camera
+//   L_<seg>  length multiplier for foreshortening, e.g. L_ua1: 0.3 when the arm points at the camera.
+//         The 3D figure turns the missing length into depth. SIGN picks the depth direction:
+//         + (default) side view: out to that limb's own side (side 1 = toward the camera);
+//                     front view: toward the camera (= her front: a forward lean / reach).
+//         − (e.g. L_tor: -0.8, L_th2: -0.7) side view: across / behind the body; front view: backwards.
+//         2D uses the absolute value. L_tor works too (front-view hip hinge = L_tor 0.6–0.8).
+//   3D-ONLY KEYS (ignored by the 2D figure, all interpolate like the others):
+//   tw    torso twist in degrees, + turns the chest toward HER LEFT (spread up the spine, arms follow)
+//   hy    head turn in degrees, + toward her left (on top of tw)
+//   ko1 ko2  knee turn-out in degrees, + moves the knee outward (works for FK and IK legs). `ko` = both.
+//   eo1 eo2  elbow flare in degrees, + elbow out, − tucked (push-ups ≈ -30). `eo` = both.
+//   gr1 gr2  hand closure 0 open … 1 fist (default 0.32 relaxed; props force 1). `gr` = both.
+//   Automatic in 3D: breathing, follow-through (forearms/hands lag 70 ms, head 55 ms, feet 40 ms;
+//   anim-level `lag: false` or `lag: 0.5` to change), floor clamp for pinned poses, knees always
+//   flex the anatomical way, limbs stop at 99.7% reach.
 //   Shortcuts without 1/2 (th, sh, ft, ua, fa, L_ua…) set BOTH sides. In FRONT view shortcuts are
 //   mirrored: { ua: 90 } → ua1 = -90 (screen-left arm out), ua2 = +90 (screen-right arm out).
 //   Front view: side 1 = screen-left limbs (her right), side 2 = screen-right limbs.
@@ -46,6 +60,15 @@
 //   i.e. knees forward for a standing leg; arms default −1 (elbows back), legs default +1.
 //   IK limbs are ignored when finding the ground; set the target y yourself (hand on floor ≈ -4.5,
 //   ankle on floor ≈ -4). Use `ik: { hand1: null }` in a frame to release an anim-level target.
+//   3D depth: a 4th value d → [x, y, bend, d]: side view = sideways distance of that hand/foot from the
+//   body midline in units (0 = hands together on one handle, 18 ≈ shoulder width, 30 = wide bar grip);
+//   front view = forward depth (+ toward the camera, e.g. hands in front of the chest ≈ 14).
+//   Without d the 3D figure keeps the 2D pose's own sideways position.
+//   Body-attached target: { at: 'head'|'neck'|'torMid'|'pelvis'|'shoulder1'|'hip2'|…, x, y, d, bend }
+//   follows that body point (hands behind the head, goblet hold at the chest, hands on hips).
+//   x/y are offsets in units in the 2D frame; d as above (3D only).
+//   Release/attach is blended over the frame transition (no pops) — still give the hand a sensible
+//   FK pose (ua/fa) in the frames where it is not planted.
 //
 // PROPS — world props (drawn behind): {type:'bench', x, w=90, h=38} {type:'box', x, w=50, h=36}
 //   {type:'wall', x} {type:'bar', x1, x2, y} {type:'mat', x, w} {type:'anchor', x, y}
@@ -53,6 +76,11 @@
 //   circle, front default 'bar'), {type:'kettlebell', hand:1|2|'both', hang:'down'|'arm'},
 //   {type:'barbell', at:'hands'|'back', layer:'front'|'back'}, {type:'band', from:[x,y]|'hand2', to:'hand1'|['hand1','hand2']},
 //   {type:'rope', phase: 0..1}  (jump rope; reaches the floor at `phase` of the cycle)
+//   3D extras: dumbbell `one: true` with hand:'both' = ONE dumbbell cupped in both hands (goblet,
+//   overhead triceps); kettlebell `hang: 'arm'` = bell lines up with the forearms (swings);
+//   barbell at:'back' now grips the bar automatically (`grip` = half-width in metres, default 0.36).
+//   CAMERA (3D): anim-level `cam: { yaw, el }` — yaw degrees around her (0 = straight at her front,
+//   side-view default -62, front-view default 18), el = height 0..0.6 (default 0.13).
 // ===================================================================================================
 
 import { ANIMS } from './anims.js';
@@ -180,13 +208,18 @@ function expand(p, view) {
   }
   for (const k in p) {
     const base = k.startsWith('L_') ? k.slice(2) : k;
+    if (k === 'ko' || k === 'eo' || k === 'gr') { o[k + '1'] = o[k + '2'] = p[k]; continue; }
     if (!PAIRS[base]) o[k] = p[k];
   }
   return o;
 }
 
+// 3D-only keys (the 2D figure ignores them): tw torso twist, ko knee turn-out, eo elbow flare (degrees).
+// Shortcuts ko / eo set both sides with the SAME sign (outward), even in front view.
+// hy head turn (+ toward her left), gr1/gr2 hand closure 0 open … 1 fist (default relaxed 0.32).
+const EXTRA_DEFAULTS = { tw: 0, ko1: 0, ko2: 0, eo1: 0, eo2: 0, hy: 0, gr1: 0.32, gr2: 0.32 };
 function fullPose(view, base, p) {
-  const out = { ...DEFAULT_POSE[view] };
+  const out = { ...DEFAULT_POSE[view], ...EXTRA_DEFAULTS };
   for (const k of SEG_KEYS) if (out['L_' + k] == null) out['L_' + k] = 1;
   return Object.assign(out, expand(base, view), expand(p, view));
 }
@@ -272,9 +305,24 @@ function place(J, pl, skip) {
   return [(x ?? 0) - p[0], -low];
 }
 
-function solve(view, A, B, u) {
-  const pose = {};
-  for (const k in A.pose) pose[k] = u === 0 ? A.pose[k] : lerp(A.pose[k], B.pose[k] ?? A.pose[k], u);
+// Signed length factors blend as an out-of-plane ANGLE (|L| = cos φ, sign = side of φ), so a limb moving
+// from behind the body plane to in front of it (L -0.98 → 1) passes smoothly instead of swinging through
+// L = 0 (fully sideways / backwards) halfway.
+function lerpL(a, b, u) {
+  const ang = L => Math.sign(L || 1) * Math.acos(Math.min(1, Math.abs(L)));
+  if (Math.sign(a || 1) === Math.sign(b || 1)) return lerp(a, b, u);
+  const f = lerp(ang(a), ang(b), u);
+  const c = Math.max(Math.cos(f), 1e-3);
+  return f < 0 ? -c : c;
+}
+function solve(view, A, B, u, over) {
+  const signed = {};
+  for (const k in A.pose) signed[k] = u === 0 ? A.pose[k] : (k[1] === '_' && k[0] === 'L')
+    ? lerpL(A.pose[k], B.pose[k] ?? A.pose[k], u) : lerp(A.pose[k], B.pose[k] ?? A.pose[k], u);
+  if (over) Object.assign(signed, over);
+  // negative L_ values only flip the 3D depth direction; 2D uses the length
+  const pose = { ...signed };
+  for (const k in pose) if (k.startsWith('L_')) pose[k] = Math.abs(pose[k]);
   const J = fk(pose, view);
   const limbs = new Set(Object.keys(A.ik));
   if (u > 0) for (const k of Object.keys(B.ik)) limbs.add(k);
@@ -284,8 +332,10 @@ function solve(view, A, B, u) {
   const air = lerp(A.air, B.air, u);
   const off = [lerp(oA[0], oB[0], u), lerp(oA[1], oB[1], u) - air];
   for (const k in J) if (Array.isArray(J[k])) J[k] = add(J[k], off);
+  // { at: 'head', x, y, d, bend } targets follow a body point (d = 3D-only sideways/forward depth)
+  const resT = t => (t && !Array.isArray(t) ? [(J[t.at] || J.torMid)[0] + (t.x || 0), (J[t.at] || J.torMid)[1] + (t.y || 0), t.bend] : t);
   for (const limb of limbs) {
-    const tA = A.ik[limb], tB = u > 0 ? B.ik[limb] : tA;
+    const tA = resT(A.ik[limb]), tB = u > 0 ? resT(B.ik[limb]) : tA;
     let res;
     if (tA && tB) {
       res = solveIK(J, pose, limb, [lerp(tA[0], tB[0], u), lerp(tA[1], tB[1], u), (u < 0.5 ? tA : tB)[2]]);
@@ -298,7 +348,7 @@ function solve(view, A, B, u) {
     if (limb.startsWith('foot')) feet(J, pose, limb.slice(-1));
   }
   J.air = air;
-  J._pose = pose; J._limbs = limbs;
+  J._pose = signed; J._limbs = limbs;
   return J;
 }
 
@@ -341,13 +391,30 @@ function compile(spec) {
   return C;
 }
 
-function evaluate(C, t) {
+function segAt(C, t) {
   t = ((t % C.cycle) + C.cycle) % C.cycle;
   let sg = C.segs[C.segs.length - 1];
   for (const s of C.segs) if (t < s.start + s.dur) { sg = s; break; }
   const A = C.frames[sg.a], B = C.frames[sg.b];
   const u = sg.a === sg.b ? 0 : EASE[sg.ease || 'inout'](clamp01((t - sg.start) / sg.dur));
-  return solve(C.view, A, B, u);
+  return { A, B, u };
+}
+// Follow-through: distal joints trail the body by a few ms so the whole figure doesn't start and stop
+// in lockstep (forearms, head, feet). Opt out per animation with `lag: false`, scale with `lag: 0.5`.
+const LAG = [[70, ['fa1', 'fa2', 'gr1', 'gr2']], [55, ['hd', 'hy']], [40, ['ft1', 'ft2']]];
+function lagged(C, t) {
+  const k = C.spec.lag === false ? 0 : (typeof C.spec.lag === 'number' ? C.spec.lag : 1);
+  if (!k || C.frames.length < 2) return null;
+  const out = {};
+  for (const [ms, keys] of LAG) {
+    const { A, B, u } = segAt(C, t - ms * k);
+    for (const key of keys) if (key in A.pose) out[key] = u === 0 ? A.pose[key] : lerp(A.pose[key], B.pose[key] ?? A.pose[key], u);
+  }
+  return out;
+}
+function evaluate(C, t) {
+  const { A, B, u } = segAt(C, t);
+  return solve(C.view, A, B, u, lagged(C, t));
 }
 
 const PROP_EXT = {
@@ -824,12 +891,8 @@ const io = typeof IntersectionObserver !== 'undefined'
 export function compileSpec(spec) { return compile(spec); }
 export function sampleSpec(spec, t) {
   const C = compile(spec);
-  t = ((t % C.cycle) + C.cycle) % C.cycle;
-  let sg = C.segs[C.segs.length - 1];
-  for (const s of C.segs) if (t < s.start + s.dur) { sg = s; break; }
-  const A = C.frames[sg.a], B = C.frames[sg.b];
-  const u = sg.a === sg.b ? 0 : EASE[sg.ease || 'inout'](clamp01((t - sg.start) / sg.dur));
-  return { C, J: solve(C.view, A, B, u), A, B, u };
+  const { A, B, u } = segAt(C, t);
+  return { C, J: solve(C.view, A, B, u, lagged(C, t)), A, B, u, t };
 }
 export { LEN as SEG_LEN };
 

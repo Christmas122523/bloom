@@ -320,19 +320,27 @@ class Rig {
       if (m) limb = (/Forearm|Hand|Finger/.test(m[2]) ? 'hand' : 'foot') + (m[1] === 'R' ? 1 : 2);
       this.samples.push([i, limb]);
     }
+    // real ankle height above the shoe sole (IK foot targets on the floor use it)
+    let sole = Infinity; const vv = V();
+    for (const [i, limb] of this.samples) if (limb === 'foot1') { this.mesh.getVertexPosition(i, vv); this.mesh.localToWorld(vv); sole = Math.min(sole, vv.y); }
+    if (isFinite(sole)) R3.ankle = P(bn('Foot', 1)).y - sole;
+    // hip axis (her right → left) in pelvis-local space: knees flex around it
+    this.latLocal = X.clone().applyQuaternion(Q('Bip01_Pelvis').invert());
   }
 
   reset() { for (const [bone, q] of this.bindLocal) bone.quaternion.copy(q); this.root.position.set(0, 0, 0); this.model.updateMatrixWorld(true); }
 
   // 2D vector → 3D direction (with foreshortening as depth)
-  dir(v2, len, view, s, extraLat = 0) {
+  // sign: −1 sends the foreshortened depth the other way (side view: across the body instead of out
+  // to its own side; front view: backwards instead of toward the camera). Lfix: explicit length factor.
+  dir(v2, len, view, s, extraLat = 0, sign = 1, Lfix = null) {
     const l2 = Math.hypot(v2[0], v2[1]);
-    const L = len ? Math.min(1, l2 / len) : 1;
+    const L = Lfix ?? (len ? Math.min(1, l2 / len) : 1);
     const ip = view === 'front' ? V(v2[0], -v2[1], 0) : V(0, -v2[1], v2[0]);
     if (ip.lengthSq() < 1e-10) ip.copy(view === 'front' ? Z : X);
     ip.normalize().multiplyScalar(L);
     const out = view === 'front' ? Z.clone() : V(s === 1 ? -1 : 1, 0, 0);
-    ip.addScaledVector(out, Math.sqrt(Math.max(0, 1 - L * L)) + extraLat);
+    ip.addScaledVector(out, sign * Math.sqrt(Math.max(0, 1 - L * L)) + extraLat);
     return ip.normalize();
   }
 
@@ -354,10 +362,13 @@ class Rig {
 
   pose(S, opts) {
     const { J, C } = S, view = C.view, b = this.bones;
+    const P0 = this._P0 = J._pose || {};
+    const sg = k => ((P0[k] ?? 1) < 0 ? -1 : 1);
     this.reset();
     const tk = view === 'front' ? '|front' : '|side', ref = view === 'front' ? Z : X;
     const bez = (s) => { const a = J.pelvis, c = J.torC, n = J.neck; return [2 * (1 - s) * (c[0] - a[0]) + 2 * s * (n[0] - c[0]), 2 * (1 - s) * (c[1] - a[1]) + 2 * s * (n[1] - c[1])]; };
-    const tdir = s => this.dir(bez(s), 0, view, 1);
+    const Ltor = Math.min(1, Math.abs(P0.L_tor ?? 1));
+    const tdir = s => this.dir(bez(s), 0, view, 1, 0, sg('L_tor'), Ltor);
     // torso + head
     this.aim('Bip01_Pelvis' + tk, tdir(0.02), ref);
     this.aim('Bip01_Spine' + tk, tdir(0.25), ref);
@@ -366,6 +377,47 @@ class Rig {
     const ha = J.headA * DEG, hd = this.dir([Math.sin(ha), Math.cos(ha)], 0, view, 1);
     this.aim('Bip01_Neck' + tk, tdir(1).add(hd).normalize(), ref);
     this.aim('Bip01_Head' + tk, hd, ref);
+    // torso twist (pose key tw, degrees; + turns the chest toward her left), spread up the spine
+    const tw = (P0.tw || 0) * DEG;
+    let qArm = null;
+    if (tw) {
+      const ax = tdir(0.5);
+      const names = ['Bip01_Spine', 'Bip01_Spine1', 'Bip01_Spine2', 'Bip01_Neck', 'Bip01_Head'], fr = [0.25, 0.55, 0.85, 0.92, 0.85];
+      const qs = names.map(n => wquat(b[n]));
+      names.forEach((n, i) => setWorldQ(b[n], new THREE.Quaternion().setFromAxisAngle(ax, tw * fr[i]).multiply(qs[i])));
+      qArm = new THREE.Quaternion().setFromAxisAngle(ax, tw * 0.85);
+    }
+    this.qArm = qArm;
+    // head turn (hy, + toward her left) on top of the twist; neck takes a third of it
+    if (P0.hy) {
+      const ax = tdir(1), names = ['Bip01_Neck', 'Bip01_Head'], fr = [0.35, 1];
+      const qs = names.map(n => wquat(b[n]));
+      names.forEach((n, i) => setWorldQ(b[n], new THREE.Quaternion().setFromAxisAngle(ax, P0.hy * DEG * fr[i]).multiply(qs[i])));
+    }
+    // breathing: a slow, small chest rise (about 4.2 s per breath) so holds never look frozen
+    const br = Math.sin(((S.t || 0) / 4200) * Math.PI * 2);
+    {
+      const sp2 = b.Bip01_Spine2, q0 = wquat(sp2);
+      const ax = this.latLocal.clone().applyQuaternion(wquat(b.Bip01_Pelvis));
+      setWorldQ(sp2, new THREE.Quaternion().setFromAxisAngle(ax, -br * 1.1 * DEG).multiply(q0));
+      for (const s of [1, 2]) {
+        const cl = b[bn('Clavicle', s)], qc = wquat(cl);
+        setWorldQ(cl, new THREE.Quaternion().setFromAxisAngle(Z, (s === 1 ? -1 : 1) * (br + 1) * 0.6 * DEG).multiply(qc));
+      }
+    }
+    const latW = this.latLocal.clone().applyQuaternion(wquat(b.Bip01_Pelvis));
+    this.latW = latW;
+    // rotate a two-bone limb about its root→end axis so the middle joint moves outward by ang degrees
+    const turnOut = (u, l, l1, l2, ang, s, lat) => {
+      if (!ang) return;
+      const ax = u.clone().multiplyScalar(l1).addScaledVector(l, l2).normalize();
+      const off = u.clone().addScaledVector(ax, -u.dot(ax));
+      if (off.lengthSq() < 1e-6) return;
+      const Lo = lat.clone().multiplyScalar(s === 1 ? -1 : 1);
+      const sgn = V().crossVectors(ax, off).dot(Lo) < 0 ? -1 : 1;
+      const q = new THREE.Quaternion().setFromAxisAngle(ax, ang * DEG * sgn);
+      u.applyQuaternion(q); l.applyQuaternion(q);
+    };
     // shoulder shrug for overhead arms
     for (const s of [1, 2]) {
       const u = this.dir([J['elbow' + s][0] - J['shoulder' + s][0], J['elbow' + s][1] - J['shoulder' + s][1]], LEN.ua * 1.0001, view, s);
@@ -381,17 +433,20 @@ class Rig {
     for (const s of [1, 2]) {
       const vec = (a, c) => [J[c + s][0] - J[a + s][0], J[c + s][1] - J[a + s][1]];
       // legs
-      const u = this.dir(vec('hip', 'knee'), LEN.th, view, s), l = this.dir(vec('knee', 'ankle'), LEN.sh, view, s);
+      const u = this.dir(vec('hip', 'knee'), LEN.th, view, s, 0, sg('L_th' + s)), l = this.dir(vec('knee', 'ankle'), LEN.sh, view, s, 0, sg('L_sh' + s));
+      turnOut(u, l, ...this.len['leg' + s], P0['ko' + s] || 0, s, latW);
       const h = this.legHinge(u, l);
       this.aim(bn('Thigh', s), u, h);
       this.aim(bn('Calf', s), l, h);
-      const f = this.dir(vec('ankle', 'toe'), LEN.ft, view, s);
+      const f = this.dir(vec('ankle', 'toe'), LEN.ft, view, s, 0, sg('L_ft' + s));
       const fr = view === 'front' ? X.clone() : h;
       this.aim(bn('Foot', s), f, fr);
       footQ[s] = wquat(b[bn('Foot', s)]);
       // arms (slight abduction in profile so arms clear the hips)
-      const ua = this.dir(vec('shoulder', 'elbow'), LEN.ua, view, s, view === 'side' ? 0.13 : 0.14);
-      const fa = this.dir(vec('elbow', 'hand'), LEN.fa, view, s, view === 'side' ? 0.04 : 0.12);
+      const ua = this.dir(vec('shoulder', 'elbow'), LEN.ua, view, s, view === 'side' ? 0.13 : 0.14, sg('L_ua' + s));
+      const fa = this.dir(vec('elbow', 'hand'), LEN.fa, view, s, view === 'side' ? 0.04 : 0.12, sg('L_fa' + s));
+      if (qArm) { ua.applyQuaternion(qArm); fa.applyQuaternion(qArm); }
+      turnOut(ua, fa, ...this.len['arm' + s], P0['eo' + s] || 0, s, qArm ? latW.clone().applyQuaternion(qArm) : latW);
       const ah = this.armHinge(s, ua, fa);
       this.aim(bn('UpperArm', s), ua, ah);
       this.aim(bn('Forearm', s), fa, ah);
@@ -404,13 +459,22 @@ class Rig {
     c.y += K * (J.air || 0);
     this.root.position.copy(c);
     this.root.updateMatrixWorld(true);
+    // floor clamp: pinned poses (lying, kneeling) were placed from 2D radii and could sink into the
+    // floor; nothing but IK-planted hands/feet may go below it.
+    if (S.A.place?.pin || S.B.place?.pin) {
+      const skip = J._limbs || new Set(), v = V();
+      let low = Infinity;
+      for (const [i, limb] of this.samples) {
+        if (limb && skip.has(limb)) continue;
+        this.mesh.getVertexPosition(i, v); this.mesh.localToWorld(v);
+        if (v.y < low) low = v.y;
+      }
+      if (low < 0) { this.root.position.y -= low; this.root.updateMatrixWorld(true); }
+    }
     // ---- 3D IK for planted limbs
     for (const limb of J._limbs || []) {
       const tA = S.A.ik[limb], tB = S.u > 0 ? S.B.ik[limb] : tA;
-      let t2, w = 1;
-      if (tA && tB) t2 = [tA[0] + (tB[0] - tA[0]) * S.u, tA[1] + (tB[1] - tA[1]) * S.u];
-      else { t2 = tA || tB; w = tA ? 1 - S.u : S.u; }
-      this.solveIK(limb, t2, w, view, footQ);
+      this.solveIK(limb, tA, tB, S.u, view, footQ);
     }
     // ---- hands & fingers
     const grips = opts.grips || {};
@@ -418,7 +482,7 @@ class Rig {
       const planted = (J._limbs || new Set()).has('hand' + s) && !grips[s];
       if (planted) this.flattenHand(s, view);
       else if (opts.gripType?.[s]) this.twistForearm(s, opts.gripType[s]);
-      this.curlFingers(s, grips[s] ? 1 : planted ? 0.08 : 0.32);
+      this.curlFingers(s, grips[s] ? 1 : planted ? 0.08 : Math.max(0, Math.min(1, P0['gr' + s] ?? 0.32)));
     }
   }
 
@@ -469,20 +533,72 @@ class Rig {
     return view === 'front' ? V(K * (x ?? 0) - p.x, -low, 0) : V(0, -low, K * (x ?? 0) - p.z);
   }
 
-  solveIK(limb, t2, w, view, footQ) {
+  // IK target forms:  [x, y, bend?, d?]  world 2D point; d = sideways distance from the body midline in
+  //   units (side view, outward to that hand/foot's own side; 0 = hands together) or forward depth
+  //   (front view, + toward the camera). Without d the 2D pose's own depth is kept.
+  //   { at: 'head'|'neck'|'torMid'|'pelvis'|'shoulder1'|…, x, y, d, bend }  offset from a body point.
+  resolveTarget(t, s, arm, view, end) {
+    const b = this.bones, pel = wpos(b.Bip01_Pelvis);
+    const lat = (v, d) => { if (view === 'front') v.z += K * d; else v.x += (s === 1 ? -1 : 1) * K * d; };
+    if (Array.isArray(t)) {
+      const base = arm ? 'hand' : 'ankle';
+      const v = this.map2(t[0], t[1], view, R2[base], R3[base], 0);
+      if (t[3] == null) { if (view === 'front') v.z = end.z; else v.x = end.x; }
+      else { if (view === 'front') v.z = pel.z; else v.x = pel.x; lat(v, t[3]); }
+      return v;
+    }
+    const v = this.point(t.at || 'torMid');
+    if (view === 'front') v.x += K * (t.x || 0); else v.z += K * (t.x || 0);
+    v.y -= K * (t.y || 0);
+    lat(v, t.d || 0);
+    return v;
+  }
+
+  solveIK(limb, tA, tB, uu, view, footQ, tgt3 = null) {
     const s = +limb.slice(-1), arm = limb.startsWith('hand'), b = this.bones;
     const [n1, n2, n3] = arm ? [bn('UpperArm', s), bn('Forearm', s), bn('Hand', s)] : [bn('Thigh', s), bn('Calf', s), bn('Foot', s)];
     const root = wpos(b[n1]), mid = wpos(b[n2]), end = wpos(b[n3]);
-    const base = arm ? 'hand' : 'ankle';
-    const tgt = this.map2(t2[0], t2[1], view, R2[base], R3[base], 0);
-    if (view === 'front') tgt.z = end.z; else tgt.x = end.x;
+    let tgt, w = 1;
+    if (tgt3) tgt = tgt3.clone();
+    else if (tA && tB) tgt = this.resolveTarget(tA, s, arm, view, end).lerp(this.resolveTarget(tB, s, arm, view, end), uu);
+    else { tgt = this.resolveTarget(tA || tB, s, arm, view, end); w = tA ? 1 - uu : uu; }
     tgt.lerpVectors(end, tgt, w);
     const [l1, l2] = this.len[(arm ? 'arm' : 'leg') + s];
-    const d = V().subVectors(tgt, root), dist = Math.min(l1 + l2 - 0.002, Math.max(Math.abs(l1 - l2) + 0.002, d.length()));
+    // stop just short of full reach: a dead-straight limb has no defined bend direction and snaps
+    const d = V().subVectors(tgt, root), dist = Math.min((l1 + l2) * 0.997, Math.max(Math.abs(l1 - l2) + 0.002, d.length()));
     const dir = d.normalize();
     const pole = V().subVectors(mid, root); pole.addScaledVector(dir, -pole.dot(dir));
+    if (!arm) {
+      // Knees only flex one way: the knee sits on the side dir × hipAxis of the hip→ankle line.
+      // The 2D-derived knee can sit on either side when the leg is nearly straight (proportions
+      // differ), which made knees snap back and forth; keep its sideways turn-out when it agrees.
+      const L = this.latLocal.clone().applyQuaternion(wquat(b.Bip01_Pelvis));
+      const ant = V().crossVectors(dir, L);
+      if (ant.lengthSq() > 0.04) {
+        ant.normalize();
+        const fk = pole.length() > 1e-4 ? pole.clone().normalize() : null;
+        pole.copy(ant);
+        // blend smoothly (no switch) so turned-out knees (sumo, lateral lunge) don't pop
+        if (fk) pole.addScaledVector(fk, THREE.MathUtils.smoothstep(fk.dot(ant), -0.35, 0.35));
+      }
+    }
+    if (arm) {
+      // elbows default to pointing back (and a little out); a tiny bias keeps near-straight arms stable
+      const up = V().subVectors(wpos(b.Bip01_Neck), wpos(b.Bip01_Pelvis)).normalize();
+      const back = V().crossVectors(this.latW || X, up).negate();
+      back.addScaledVector(this.latW || X, (s === 1 ? -1 : 1) * 0.3);
+      back.addScaledVector(dir, -back.dot(dir));
+      if (back.lengthSq() > 1e-6) pole.addScaledVector(back.normalize(), 0.012);
+    }
     if (pole.lengthSq() < 1e-8) pole.copy(arm ? V(0, 0, -1) : Z).addScaledVector(dir, -dir.dot(arm ? V(0, 0, -1) : Z));
     pole.normalize();
+    // knee turn-out (ko) / elbow flare (eo) pose keys rotate the bend plane about the limb axis
+    const ang = (this._P0?.[(arm ? 'eo' : 'ko') + s] || 0) * DEG;
+    if (ang && this.latW) {
+      const Lo = this.latW.clone().multiplyScalar(s === 1 ? -1 : 1);
+      const sgn = V().crossVectors(dir, pole).dot(Lo) < 0 ? -1 : 1;
+      pole.applyAxisAngle(dir, ang * sgn).normalize();
+    }
     const a = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
     const m2 = root.clone().addScaledVector(dir, a).addScaledVector(pole, h);
     const e2 = root.clone().addScaledVector(dir, dist);
@@ -601,7 +717,7 @@ function buildProps(C, rig, scene) {
       case 'bench': {
         const w = (pr.w ?? 90) * K, h = ((pr.h ?? 38) + 8) * K, x = (pr.x ?? 0) * K; // 2D pad top = h + 8
         const g = new THREE.Group();
-        const pad = boxm(view === 'front' ? w : 0.3, 0.07, view === 'front' ? 0.3 : w, PM.pad); pad.position.y = h - 0.035; g.add(pad);
+        const pad = boxm(view === 'front' ? w : 0.42, 0.07, view === 'front' ? 0.42 : w, PM.pad); pad.position.y = h - 0.035; g.add(pad);
         for (const e of [0.12, 0.88]) {
           const leg = boxm(view === 'front' ? 0.05 : 0.26, h - 0.07, view === 'front' ? 0.26 : 0.05, PM.dark);
           leg.position.y = (h - 0.07) / 2;
@@ -654,6 +770,18 @@ function buildProps(C, rig, scene) {
       }
       case 'dumbbell': {
         const hands = pr.hand === 1 || pr.hand === 2 ? [pr.hand] : [1, 2];
+        if (pr.one && hands.length > 1) {
+          // a single dumbbell cupped in both hands (goblet / overhead extension): stands vertical
+          const d = dumbbell(); scene.add(d); grips[1] = grips[2] = true;
+          ups.push(() => {
+            d.position.copy(rig.palm(1).lerp(rig.palm(2), 0.5));
+            const ax = V().subVectors(rig.palm(2), rig.palm(1)); ax.y = 0;
+            const vert = V(0, 1, 0);
+            d.quaternion.setFromUnitVectors(X, vert);
+            if (ax.lengthSq() > 1e-6) d.position.addScaledVector(vert, 0);
+          });
+          break;
+        }
         for (const s of hands) {
           const d = dumbbell(); scene.add(d); grips[s] = true;
           ups.push(() => {
@@ -672,12 +800,20 @@ function buildProps(C, rig, scene) {
           k.position.copy(c).add(V(0, 0.02, 0));
           const ac = rig.handAcross(hands[0]); ac.y = 0;
           if (ac.lengthSq() > 1e-4) k.quaternion.setFromUnitVectors(X, ac.normalize()); else k.quaternion.identity();
+          if (pr.hang === 'arm') {
+            // swing: the bell lines up with the forearms instead of hanging straight down
+            const fd = V();
+            for (const s of hands) fd.add(V().subVectors(wpos(rig.bones[bn('Hand', s)]), wpos(rig.bones[bn('Forearm', s)])).normalize());
+            fd.normalize();
+            k.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(V(0, -1, 0), fd));
+            k.position.copy(c).addScaledVector(fd, 0.02);
+          }
         });
         break;
       }
       case 'barbell': {
         const bb = barbell(); scene.add(bb);
-        if (pr.at !== 'back') grips[1] = grips[2] = true;
+        grips[1] = grips[2] = true;
         ups.push(() => {
           if (pr.at === 'back') {
             const sp = wpos(rig.bones.Bip01_Spine2), nk = wpos(rig.bones.Bip01_Neck);
@@ -687,6 +823,16 @@ function buildProps(C, rig, scene) {
             const back = view === 'front' ? V(0, 0, -1) : V(0, 0, -1);
             const bk = back.addScaledVector(up, -back.dot(up)).normalize();
             bb.position.copy(nk).addScaledVector(up, -0.03).addScaledVector(bk, 0.085);
+            bb.quaternion.identity();
+            // hands on the bar about 1.6× shoulder width (pr.grip in metres from the centre)
+            const half = pr.grip ?? 0.36;
+            for (const s of [1, 2]) {
+              const tgt = bb.position.clone().addScaledVector(rig.latW || X, (s === 1 ? -1 : 1) * half);
+              rig.solveIK('hand' + s, null, null, 0, view, {}, tgt);
+              rig.twistForearm(s, 'pro');
+              rig.curlFingers(s, 1);
+            }
+            return;
           } else bb.position.copy(rig.palm(1).lerp(rig.palm(2), 0.5));
           bb.quaternion.identity();
         });
@@ -830,8 +976,9 @@ export function createFigure3D(container, exId, opts = {}) {
     box.expandByScalar(0.12);
     const center = box.getCenter(V()), size = box.getSize(V());
     const side = C.view !== 'front';
-    let yaw = (opts.yaw ?? (side ? -62 : 18)) * DEG; // camera azimuth from the figure's front (+Z)
-    const camDir = V(Math.sin(yaw), 0.13, Math.cos(yaw)).normalize();
+    let yaw = (opts.yaw ?? spec.cam?.yaw ?? (side ? -62 : 18)) * DEG; // camera azimuth from the figure's front (+Z)
+    const elev = spec.cam?.el ?? 0.13;
+    const camDir = V(Math.sin(yaw), elev, Math.cos(yaw)).normalize();
     const cam = new THREE.PerspectiveCamera(24, 1, 0.05, 50);
     // floor
     const floorR = Math.max(size.x, size.z, 1.6) * 0.95;
@@ -848,7 +995,7 @@ export function createFigure3D(container, exId, opts = {}) {
     fill.position.copy(center).addScaledVector(camDir, 2).addScaledVector(right, -2).add(V(0, 0.8, 0)); fill.target.position.copy(center);
 
     const fit = () => {
-      camDir.set(Math.sin(yaw), 0.13, Math.cos(yaw)).normalize();
+      camDir.set(Math.sin(yaw), elev, Math.cos(yaw)).normalize();
       right.crossVectors(camDir, Y).normalize().negate();
       const w = el.clientWidth || 300, h = el.clientHeight || 300;
       renderer.setSize(w, h, false);

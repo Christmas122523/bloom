@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bloom · animation audit</title>
+<link rel="stylesheet" href="../css/tokens.css">
+<style>
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
+  #stage { width: 200px; height: 250px; position: fixed; right: 8px; top: 8px; background: #17151c; border-radius: 10px; overflow: hidden; }
+  table { border-collapse: collapse; margin-top: 12px; }
+  td, th { padding: 3px 8px; border-bottom: 1px solid #333; text-align: left; vertical-align: top; }
+  .bad { color: #ff8a8a; } .warn { color: #ffd27a; } .ok { color: #8be0a4; }
+  code { font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>Animation audit</h1>
+<p>Samples every exercise's 3D motion, measures glitches and saves filmstrips + <code>audit.json</code> to <code>dev/audit/out/</code>.
+  <br>URL params: <code>?ids=a,b</code> only these · <code>&amp;tag=before</code> file prefix · <code>&amp;nofilm=1</code> metrics only.</p>
+<div id="status">starting…</div>
+<div id="stage"></div>
+<table id="tbl"><thead><tr><th>exercise</th><th>score</th><th>issues</th></tr></thead><tbody></tbody></table>
+<script type="module" src="audit.js"></script>
+</body>
+</html>
