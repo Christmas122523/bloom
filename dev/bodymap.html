@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bloom · body map preview</title>
+<link rel="stylesheet" href="../css/tokens.css">
+<style>
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 14px/1.4 var(--font); }
+  h1 { font: 600 22px var(--font-round); margin: 0 0 4px; }
+  h2 { font: 600 15px var(--font); color: var(--text-2); margin: 28px 0 12px; text-transform: uppercase; letter-spacing: .06em; }
+  p.sub { color: var(--text-2); margin: 0 0 8px; }
+  #status { position: sticky; top: 0; z-index: 2; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-s);
+    padding: 8px 12px; margin: 12px 0; color: var(--text-2); }
+  #status b { color: var(--text); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
+  .card .map { height: 240px; }
+  .card.big .map { height: 420px; }
+  .card .t { font-weight: 600; margin-bottom: 2px; }
+  .card .s { color: var(--text-3); font-size: 12px; min-height: 16px; }
+  .wide { grid-column: 1 / -1; }
+  .row { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+  .bodymap .bm-region { cursor: pointer; transition: filter .15s; }
+  .bodymap .bm-region:hover { filter: brightness(1.35); }
+</style>
+</head>
+<body>
+<h1>Body map preview</h1>
+<p class="sub">Every muscle highlighted in turn (primary), plus heat, selection and exercise examples. Tap any region.</p>
+<div id="status">Tap a muscle region…</div>
+
+<h2>Exercise examples</h2>
+<div class="row" id="examples"></div>
+
+<h2>Heat (recently trained) · selected outline · single views</h2>
+<div class="row" id="special"></div>
+
+<h2>Each muscle</h2>
+<div class="grid" id="muscles"></div>
+
+<script type="module">
+  import { bodyMapSVG } from '../js/anim/bodymap.js';
+  import { MUSCLES } from '../js/data/muscles.js';
+  import { getExercise } from '../js/data/exercises.js';
+
+  const card = (title, sub, svg, big = false) =>
+    `<div class="card${big ? ' big' : ''}"><div class="t">${title}</div><div class="s">${sub}</div><div class="map">${svg}</div></div>`;
+
+  document.getElementById('examples').innerHTML = ['goblet-squat', 'pull-ups', 'push-ups', 'db-rdl', 'renegade-row', 'burpees']
+    .map(id => getExercise(id)).filter(Boolean)
+    .map(e => card(e.name, `primary: ${e.primary.join(', ')} · secondary: ${e.secondary.join(', ')}`,
+      bodyMapSVG({ primary: e.primary, secondary: e.secondary }), true)).join('');
+
+  const heat = { quads: 1, glutes: 0.85, hamstrings: 0.6, chest: 0.45, triceps: 0.35, shoulders: 0.25, abs: 0.15, calves: 0.5 };
+  document.getElementById('special').innerHTML = [
+    card('Heat map', Object.entries(heat).map(([k, v]) => `${k} ${v}`).join(' · '), bodyMapSVG({ heat }), true),
+    card('Selected: lats (+ heat)', 'selected muscle gets a bright outline', bodyMapSVG({ heat, selected: 'lats' }), true),
+    card('Front only · selected abs', "view: 'front'", bodyMapSVG({ view: 'front', primary: ['obliques'], secondary: ['hip-flexors'], selected: 'abs' }), true),
+    card('Back only · glutes', "view: 'back'", bodyMapSVG({ view: 'back', primary: ['glutes'], secondary: ['hamstrings', 'lower-back'] }), true),
+    card('Idle', 'no highlights', bodyMapSVG({}), true),
+  ].join('');
+
+  document.getElementById('muscles').innerHTML = Object.values(MUSCLES)
+    .map(m => card(m.name, m.sci, bodyMapSVG({ primary: [m.id] }))).join('');
+
+  document.addEventListener('click', e => {
+    const id = e.target.closest('[data-muscle]')?.dataset.muscle;
+    if (!id) return;
+    const m = MUSCLES[id];
+    document.getElementById('status').innerHTML = `<b>${m.name}</b> (${m.sci}) — ${m.desc}`;
+  });
+</script>
+</body>
+</html>

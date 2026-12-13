@@ -1,0 +1,44 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>3D inspect</title>
+<style>body{margin:0;background:#15151b;color:#ddd;font:12px monospace}canvas{display:block}#out{position:fixed;top:0;right:0;width:40%;height:100%;overflow:auto;white-space:pre;background:#0008}</style></head>
+<body><div id="out"></div>
+<script type="module">
+import * as THREE from '../vendor/three/three.module.js';
+import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
+import { FBXLoader } from '../vendor/three/addons/loaders/FBXLoader.js';
+import { OrbitControls } from '../vendor/three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from '../vendor/three/addons/environments/RoomEnvironment.js';
+const out = document.getElementById('out');
+const log = (...a) => { out.textContent += a.join(' ') + '\n'; };
+const r = new THREE.WebGLRenderer({ antialias: true });
+r.setSize(innerWidth * 0.6, innerHeight); r.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#1c1c24');
+scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+const cam = new THREE.PerspectiveCamera(30, innerWidth * 0.6 / innerHeight, 0.1, 100);
+cam.position.set(0, 1, 5);
+const ctl = new OrbitControls(cam, r.domElement); ctl.target.set(0, 0.9, 0);
+const q = new URLSearchParams(location.search);
+const fbx = q.get('fbx');
+const onLoad = g => {
+  const root = g.scene || g; if (fbx) root.scale.setScalar(0.01); scene.add(root);
+  root.traverse(o => { if (o.isMesh) { const ms = [].concat(o.material); log('mesh', o.name, o.isSkinnedMesh, ms.map(m => m.name + ':' + m.type + ':' + (m.map && m.map.name)).join(' | ')); } });
+  window.root = root; window.gltf = g;
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  log('box', JSON.stringify(box.min), JSON.stringify(box.max));
+  root.traverse(o => {
+    if (o.isSkinnedMesh) { log('skinned', o.name, o.geometry.attributes.position.count, 'mat', o.material.name, JSON.stringify(Object.keys(o.geometry.attributes))); window.mesh = o; }
+    if (o.isBone) {
+      const p = o.getWorldPosition(new THREE.Vector3());
+      const qq = o.getWorldQuaternion(new THREE.Quaternion());
+      const y = new THREE.Vector3(0, 1, 0).applyQuaternion(qq), x = new THREE.Vector3(1, 0, 0).applyQuaternion(qq);
+      if (!/Finger|Hand[A-Z][a-z]+\d/.test(o.name)) log(o.name.replace('mixamorig', ''), 'p', p.toArray().map(v => v.toFixed(3)).join(','), 'y', y.toArray().map(v => v.toFixed(2)).join(','), 'x', x.toArray().map(v => v.toFixed(2)).join(','));
+    }
+  });
+  log('root scale', JSON.stringify(root.children.map(c => [c.name, c.scale.toArray(), c.rotation.toArray()])));
+  log('anims', (g.animations || []).map(a => a.name + ':' + a.duration).join(','));
+};
+if (fbx) new FBXLoader().load('../models/' + fbx, onLoad); else new GLTFLoader().load('../models/' + (q.get('m') || 'none.glb'), onLoad);
+r.setAnimationLoop(() => r.render(scene, cam));
+</script></body></html>

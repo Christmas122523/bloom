@@ -1,0 +1,9 @@
+{
+  "name": "bloom",
+  "private": true,
+  "type": "module",
+  "description": "Bloom — personal workout PWA",
+  "scripts": {
+    "dev": "python dev/serve.py 8642"
+  }
+}

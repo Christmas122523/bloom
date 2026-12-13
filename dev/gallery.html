@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bloom · animation gallery</title>
+<link rel="stylesheet" href="../css/tokens.css">
+<style>
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px var(--font); }
+  header { padding: 14px 18px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 2; }
+  header a { color: var(--text-2); }
+  header b { font: 700 16px var(--font-round); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; padding: 16px; }
+  .card { background: var(--surface); border-radius: 14px; padding: 10px; border: 1px solid var(--line); }
+  .card .fig { height: 170px; }
+  .card h3 { margin: 6px 0 2px; font: 600 13px var(--font-round); }
+  .card small { color: var(--text-3); }
+  .card.missing { opacity: .55; outline: 1px dashed var(--bad); }
+  .tag { display: inline-block; padding: 1px 6px; border-radius: 6px; background: var(--surface-3); color: var(--text-2); font-size: 11px; margin-right: 4px; }
+  .single { padding: 16px; max-width: 900px; margin: 0 auto; }
+  .single .fig { height: 62vh; background: var(--surface); border-radius: 18px; }
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+  .controls input[type=range] { flex: 1; min-width: 200px; }
+  button, select { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font: inherit; }
+  pre { color: var(--text-2); white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <b>Animation gallery</b>
+  <a href="?">all</a> <a href="?only=warm">warm-up + cool-down</a> <a href="?only=train">strength + HIIT</a> <a href="?only=samples">engine samples</a> <a href="?only=missing">missing</a>
+  <span id="count" style="color:var(--text-3)"></span>
+</header>
+<div id="root"></div>
+<script type="module">
+import { createFigureFromSpec } from '../js/anim/figure.js';
+import { WARM } from '../js/anim/anims-warm.js';
+import { TRAIN } from '../js/anim/anims-train.js';
+import { EXERCISES, getExercise } from '../js/data/exercises.js';
+import { SAMPLES } from './engine-samples.js';
+
+const q = new URLSearchParams(location.search);
+const ALL = { ...WARM, ...TRAIN };
+const root = document.getElementById('root');
+const specFor = id => SAMPLES[id] || ALL[id];
+
+if (q.get('id')) single(q.get('id')); else grid();
+
+function grid() {
+  const only = q.get('only');
+  let ids;
+  if (only === 'warm') ids = Object.keys(WARM);
+  else if (only === 'train') ids = Object.keys(TRAIN);
+  else if (only === 'samples') ids = Object.keys(SAMPLES);
+  else if (only === 'missing') ids = EXERCISES.map(e => e.id).filter(id => !ALL[id]);
+  else if (q.get('ids')) ids = q.get('ids').split(',');
+  else ids = [...new Set([...EXERCISES.map(e => e.id), ...Object.keys(ALL)])];
+  document.getElementById('count').textContent = `${ids.length} shown · ${Object.keys(ALL).length} animated · ${EXERCISES.length} exercises`;
+  const g = document.createElement('div'); g.className = 'grid'; root.appendChild(g);
+  for (const id of ids) {
+    const ex = getExercise(id), spec = specFor(id);
+    const c = document.createElement('a'); c.className = 'card' + (spec ? '' : ' missing'); c.href = `?id=${id}`; c.style.color = 'inherit'; c.style.textDecoration = 'none';
+    c.innerHTML = `<div class="fig"></div><h3>${ex?.name || id}</h3><small>${id}</small><div>${spec ? `<span class="tag">${spec.view || 'side'}</span>` : '<span class="tag">missing</span>'}${(ex?.primary || []).map(m => `<span class="tag">${m}</span>`).join('')}</div>`;
+    g.appendChild(c);
+    if (spec) createFigureFromSpec(c.querySelector('.fig'), spec, { primary: ex?.primary || spec.testPrimary, secondary: ex?.secondary || spec.testSecondary, speed: Number(q.get('speed') || 1) });
+  }
+}
+
+function single(id) {
+  const ex = getExercise(id), spec = specFor(id);
+  root.innerHTML = `<div class="single"><h2 style="font-family:var(--font-round)">${ex?.name || id} <small style="color:var(--text-3)">${id}</small></h2>
+    <div class="fig"></div>
+    <div class="controls"><button id="pp">Pause</button>
+      <select id="sp"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+      <label><input type="checkbox" id="mu" checked> muscles</label><label><input type="checkbox" id="db"> joints</label>
+      <input type="range" id="scrub" min="0" step="1"><span id="tm"></span></div>
+    <pre id="info"></pre></div>`;
+  if (!spec) { root.querySelector('.fig').textContent = 'No animation yet'; return; }
+  let fig;
+  const make = () => {
+    const box = root.querySelector('.fig'); box.innerHTML = '';
+    fig = createFigureFromSpec(box, spec, { primary: ex?.primary || spec.testPrimary, secondary: ex?.secondary || spec.testSecondary, debug: root.querySelector('#db').checked });
+    const sc = root.querySelector('#scrub'); sc.max = fig.duration;
+  };
+  make();
+  root.querySelector('#pp').onclick = e => { fig.playing ? fig.pause() : fig.play(); e.target.textContent = fig.playing ? 'Pause' : 'Play'; };
+  root.querySelector('#sp').onchange = e => fig.setSpeed(Number(e.target.value));
+  root.querySelector('#mu').onchange = e => fig.setShowMuscles(e.target.checked);
+  root.querySelector('#db').onchange = () => make();
+  root.querySelector('#scrub').oninput = e => { fig.pause(); root.querySelector('#pp').textContent = 'Play'; fig.seek(Number(e.target.value)); };
+  setInterval(() => { root.querySelector('#tm').textContent = `${Math.round(fig.time % fig.duration)} / ${fig.duration} ms`; if (fig.playing) root.querySelector('#scrub').value = fig.time % fig.duration; }, 100);
+  root.querySelector('#info').textContent = JSON.stringify(spec, null, 1).slice(0, 4000);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bloom · 3D prototype</title>
+<link rel="stylesheet" href="../css/tokens.css">
+<style>
+  body { margin: 0; padding: 14px; background: var(--bg, #111116); color: var(--text, #eee); font: 14px/1.4 system-ui, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 2px; }
+  .sub { color: var(--text-3, #999); margin: 0 0 12px; font-size: 13px; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  select, button { background: var(--surface-2, #23232c); color: inherit; border: 1px solid var(--line, #333); border-radius: 10px; padding: 7px 10px; font: inherit; }
+  .stage { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+  .card { background: radial-gradient(120% 90% at 50% 20%, #26232f 0%, #17161c 70%); border-radius: 18px; overflow: hidden; position: relative; }
+  .card .lbl { position: absolute; left: 12px; top: 10px; font-size: 12px; color: var(--text-3, #aaa); z-index: 2; }
+  #v3d { height: 560px; }
+  #v2d { height: 560px; }
+  #v2d .fig { height: 100%; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 14px; }
+  .grid .card { height: 300px; }
+  .cap { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 12px; color: var(--text-2, #ccc); }
+  .muscles { font-size: 12px; color: var(--text-3, #aaa); }
+  @media (max-width: 760px) { .stage { grid-template-columns: 1fr; } #v3d, #v2d { height: 440px; } }
+</style>
+</head>
+<body>
+<h1>3D athlete prototype</h1>
+<p class="sub">Realistic rigged model driven by Bloom's own exercise animations. Working muscles glow.</p>
+<div class="bar">
+  <select id="pick"></select>
+  <button id="pp">Pause</button>
+  <select id="spd"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select>
+  <label><input type="checkbox" id="mus" checked> muscles</label>
+  <span class="muscles" id="mlist"></span>
+</div>
+<div class="stage">
+  <div class="card"><span class="lbl">3D</span><div id="v3d"></div></div>
+  <div class="card"><span class="lbl">2D (current)</span><div id="v2d"><div class="fig"></div></div></div>
+</div>
+<div class="grid" id="grid"></div>
+<script type="module">
+import { createFigure3D } from '../js/anim3d/figure3d.js';
+import { createFigure, hasAnimation } from '../js/anim/figure.js';
+import { EXERCISES, getExercise } from '../js/data/exercises.js';
+const q = new URLSearchParams(location.search);
+const pick = document.getElementById('pick');
+for (const e of EXERCISES.filter(e => hasAnimation(e.id))) pick.add(new Option(e.name, e.id));
+pick.value = q.get('id') || 'goblet-squat';
+let f3, f2;
+function show(id) {
+  f3?.destroy(); f2?.destroy();
+  const ex = getExercise(id);
+  const mus = { primary: ex?.primary, secondary: ex?.secondary };
+  document.getElementById('mlist').textContent = (ex?.primary || []).join(', ') + ((ex?.secondary || []).length ? ' · ' + ex.secondary.join(', ') : '');
+  f3 = createFigure3D(document.getElementById('v3d'), id, mus);
+  const box = document.querySelector('#v2d .fig'); box.textContent = '';
+  f2 = createFigure(box, id, mus);
+  window.f3 = f3;
+  history.replaceState(null, '', '?id=' + id + (q.get('grid') ? '&grid=' + q.get('grid') : ''));
+}
+pick.onchange = () => show(pick.value);
+document.getElementById('pp').onclick = e => { const p = f3.playing; [f3, f2].forEach(f => p ? f.pause() : f.play()); e.target.textContent = p ? 'Play' : 'Pause'; };
+document.getElementById('spd').onchange = e => [f3, f2].forEach(f => f.setSpeed(+e.target.value));
+document.getElementById('mus').onchange = e => [f3, f2].forEach(f => f.setShowMuscles(e.target.checked));
+if (q.get('nomain')) document.querySelector('.stage').style.display = 'none'; else show(pick.value);
+if (q.get('grid')) {
+  const g = document.getElementById('grid');
+  for (const id of q.get('grid').split(',')) {
+    const ex = getExercise(id);
+    const c = document.createElement('div'); c.className = 'card';
+    c.innerHTML = `<div style="height:100%"></div><div class="cap">${ex?.name || id}</div>`;
+    g.appendChild(c);
+    createFigure3D(c.firstChild, id, { primary: ex?.primary, secondary: ex?.secondary, autoplay: !q.get('still') });
+  }
+}
+</script>
+</body>
+</html>

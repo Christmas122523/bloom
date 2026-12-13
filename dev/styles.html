@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bloom · figure styles</title>
+<link rel="stylesheet" href="../css/tokens.css">
+<style>
+  body { margin: 0; padding: 16px; background: var(--bg, #111116); color: var(--text, #eee); font: 14px/1.4 system-ui, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p { margin: 0 0 16px; color: var(--text-3, #999); }
+  .row { margin-bottom: 22px; }
+  .row h2 { font-size: 15px; margin: 0 0 8px; }
+  .row h2 small { font-weight: 400; color: var(--text-3, #999); margin-left: 6px; }
+  .cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+  .cell { background: var(--surface-1, #1b1b22); border-radius: 14px; padding: 8px; }
+  .fig { height: 200px; }
+  .cap { font-size: 12px; color: var(--text-3, #999); text-align: center; margin-top: 4px; }
+</style>
+</head>
+<body>
+<h1>Figure style options</h1>
+<p>Same animations, three looks. Working muscles glow pink in every style.</p>
+<div id="root"></div>
+<script type="module">
+import { createFigure } from '../js/anim/figure.js';
+import { getExercise } from '../js/data/exercises.js';
+const STYLES = [
+  ['silhouette', 'A · Silhouette', 'clean single-colour figure (current, slimmed down)'],
+  ['athlete', 'B · Athlete', 'skin tone, hair, sports top, leggings and sneakers'],
+  ['anatomy', 'C · Anatomy', 'dark body with every muscle faintly mapped; working ones glow'],
+];
+const IDS = (new URLSearchParams(location.search).get('ids') || 'goblet-squat,push-ups,jumping-jacks,bicep-curls,db-rdl,glute-bridges').split(',');
+const root = document.getElementById('root');
+for (const [style, name, desc] of STYLES) {
+  const row = document.createElement('div'); row.className = 'row';
+  row.innerHTML = `<h2>${name}<small>${desc}</small></h2><div class="cells"></div>`;
+  const cells = row.querySelector('.cells');
+  for (const id of IDS) {
+    const ex = getExercise(id);
+    const c = document.createElement('div'); c.className = 'cell';
+    c.innerHTML = `<div class="fig"></div><div class="cap">${ex?.name || id}</div>`;
+    cells.appendChild(c);
+    createFigure(c.querySelector('.fig'), id, { style, primary: ex?.primary, secondary: ex?.secondary });
+  }
+  root.appendChild(row);
+}
+</script>
+</body>
+</html>
