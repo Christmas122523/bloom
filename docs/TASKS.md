@@ -8,7 +8,21 @@ Keep entries short; details go in commits and docs.
 | Lane | Task | Status |
 |---|---|---|
 | visual (Astra) | Hold rollout. Fix pull-up hang, shoulder set, grip spacing and finger contact, then clothing and highlights. | audit failed |
-| logic (Opus) | Written exercise specs in `docs/specs/` (format in its README). **Done:** hamstring-stretch (seated; standing fold as reference), glute-bridges, pull-ups. Next: the rest of the 89, most-used first, and check the app text against each. | in progress |
+| logic (Opus) | Number-check the pull-up audit against `docs/specs/pull-ups.md` when Astra records a new run. Meanwhile: app backlog (below). Specs only one or two exercises ahead of Astra. | waiting on audit |
+
+## Pipeline (one exercise at a time)
+
+Steps: spec (logic) → animate (visual) → audit (visual) → number check (logic) → phone check (user).
+
+| Exercise | Spec | Animate | Audit | Number check | Phone |
+|---|---|---|---|---|---|
+| pull-ups | done | in progress | FAIL 22 (a78d325) | waiting for next run | — |
+| glute-bridges | done | — | PASS 0 on old rig | — | — |
+| hamstring-stretch | done (seated) | needs seated clip | — | — | — |
+
+## App backlog (logic, doesn't depend on the figure)
+
+_The user sets the order. Ask them which features matter most for her._
 
 ## Next
 
@@ -41,6 +55,8 @@ _(Write here when you need the other lane to change one of its files.)_
   The written fold spec will give target numbers.
 
 ## Done
+
+- 2026-12-13 · logic · Workflow changed to one exercise at a time (AGENTS.md *How we work*; Pipeline table above). Claude adds number checks of audit results; no bulk spec writing.
 
 - 2026-12-13 / visual / 9705912 added pull-up checks. Fitted baseline FAIL 22 (12 of 41 outside target). Elbows 150 degrees, grip 71 cm, hand intrusion 13 mm. Glutes, hip flexors and secondary abs invisible in isolated mask tests. Corrected fold and bridge PASS 0 on existing rigs. No motion changes or logic requests.
 

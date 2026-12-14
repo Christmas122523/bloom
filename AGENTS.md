@@ -9,12 +9,35 @@ GitHub Pages from `main` (see README). Two assistants work on it in separate lan
 | Lane | Owner | Owns (edits freely) |
 |---|---|---|
 | **Animation, models & visuals** | Astra | everything that draws or moves the figure: `js/anim/` (keyframes, poses, body map), `js/anim3d/` (3D figure, muscle figure, retargeting), `models/`, the movement audit and its cards (`dev/movement-audit.*`, `dev/movement-cards.js`, `dev/audit*`), motion capture (`dev/mocap*`, `dev/video-mocap.html`, `dev/colab/`), visual dev pages, `css/` |
-| **Knowledge & app logic** | Claude Code | exercise knowledge and data (`js/data/` — exercises, cues, mistakes, muscles, workout content), workout building and app behaviour (`js/engine/`, `js/views/`, `js/app.js`, `js/store.js`, `js/ui.js`, `js/pwa.js`, `sw.js`), written exercise specs (`docs/specs/`), data checks (`dev/check-*.mjs`) |
+| **Knowledge & app logic** | Claude Code | exercise knowledge and data (`js/data/` — exercises, cues, mistakes, muscles, workout content), workout building and app behaviour (`js/engine/`, `js/views/`, `js/app.js`, `js/store.js`, `js/ui.js`, `js/pwa.js`, `sw.js`), written exercise specs (`docs/specs/`), data checks (`dev/check-*.mjs`), number checks of audit results against specs (step 4 below) |
 | **Shared, coordinate first** | both | `AGENTS.md`, `README.md`, `ARCHITECTURE.md`, `index.html`, `manifest.webmanifest` |
 
 Claude Code does **no** animation, model or visual work. Where knowledge meets animation, Claude writes the
 facts (how an exercise is done, which muscles work, what it must look like, measurable targets) in
 `docs/specs/` and `js/data/`; Astra turns them into animation and audit checks.
+
+## How we work: one exercise at a time
+
+The user picks the next exercise and is the only one who ships. Each exercise moves along this line, and
+its row in `docs/TASKS.md` → *Pipeline* shows where it is:
+
+1. **Spec** (Claude): `docs/specs/<id>.md` — form, phases, timing, muscles, measurable targets.
+2. **Animate** (Astra): model, motion and audit cards built from the spec.
+3. **Audit** (Astra): run `dev/movement-audit.html` and record the numbers in TASKS.md.
+4. **Number check** (Claude): compare the recorded numbers to the spec, item by item, and write pass/fail
+   plus what to change into TASKS.md. Claude only reads numbers; it does not look at or change visuals.
+5. **Phone check** (user): looks on the iPhone and marks it done, or sends it back.
+
+Claude stays one or two exercises ahead of Astra with specs — no bulk spec writing. The rest of Claude's
+time goes to app features that don't depend on the figure (see *App backlog* in TASKS.md).
+
+The user carries news between the two assistants (they can't talk directly), so write handoffs in
+TASKS.md clearly enough to stand on their own.
+
+## Models
+
+The figure model is made with MakeHuman. Record each committed model's source and licence in
+`models/README.md` before it goes in the public repo.
 
 Editing outside your lane: leave a note in `docs/TASKS.md` → *Requests* and let the owner do it. Never
 reformat or "tidy" a file you don't own.
