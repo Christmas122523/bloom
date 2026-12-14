@@ -1247,6 +1247,12 @@ export function createFigure3D(container, exId, opts = {}) {
     // style 'anatomy': the sculpted muscle figure (js/anim3d/anatomy.js) on the same skeleton; the realistic mesh
     // stays only as an invisible shadow caster
     const studio = exId === 'pull-ups' && opts.style === 'studio';
+    const fitted = exId === 'pull-ups' && opts.style === 'fitted';
+    if (fitted) {
+      const { mountFitted } = await import('./fitted.js');
+      f.disposeStudio = await mountFitted(rig, scene, computeMuscleMask);
+      if (f.dead) { f.disposeStudio(); return; }
+    }
     if (studio) {
       const { studioMaterials } = await import('./studio.js');
       if (f.dead) return;
@@ -1288,8 +1294,8 @@ export function createFigure3D(container, exId, opts = {}) {
     box.expandByScalar(0.12);
     const center = box.getCenter(V()), size = box.getSize(V());
     const side = C.view !== 'front';
-    let yaw = (opts.yaw ?? (studio ? 180 : spec.cam?.yaw) ?? (side ? -62 : 18)) * DEG; // camera azimuth from the figure's front (+Z)
-    const elev = studio ? 0.025 : spec.cam?.el ?? 0.13;
+    let yaw = (opts.yaw ?? (studio || fitted ? 180 : spec.cam?.yaw) ?? (side ? -62 : 18)) * DEG; // camera azimuth from the figure's front (+Z)
+    const elev = studio || fitted ? 0.025 : spec.cam?.el ?? 0.13;
     const camDir = V(Math.sin(yaw), elev, Math.cos(yaw)).normalize();
     const cam = new THREE.PerspectiveCamera(24, 1, 0.05, 50);
     // floor
@@ -1345,7 +1351,7 @@ export function createFigure3D(container, exId, opts = {}) {
       else rig.pose(sampleSpec(spec, f.t), popts);
       for (const u of ups) u(f.t);
       rig.U.uPulse.value = 0.3 + 0.16 * Math.sin(f.t / 1800 * Math.PI * 2);
-      if (studio) {
+      if (studio || fitted) {
         // Match glow to the lift rather than an independent clock.
         rig.U.uPulse.value = THREE.MathUtils.smoothstep(rig.point('pelvis').y, 1.54, 1.99);
       }

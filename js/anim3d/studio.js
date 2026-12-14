@@ -2,11 +2,11 @@
 // rest coordinates so the fabric and activation follow the skinned surface.
 import * as THREE from '../../vendor/three/three.module.js';
 
-export function studioMaterials(rig) {
-  const mesh = rig.mesh;
+export function studioSkin(rig, mesh, fitted = false) {
   const body = new THREE.MeshStandardMaterial({
-    map: mesh.material.find(m => m.name === 'body')?.map, roughness: 0.62,
+    map: fitted ? null : mesh.material.find(m => m.name === 'body')?.map, roughness: 0.62,
   });
+  if (fitted) body.defines = { FITTED: 1 };
   const bind = mesh.matrixWorld.clone();
   body.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, rig.U, { studioBind: { value: bind }, fromRest: { value: bind.clone().invert() } });
@@ -23,12 +23,14 @@ export function studioMaterials(rig) {
     `).replace('#include <begin_vertex>', `
       #include <begin_vertex>
       rest = (studioBind * vec4(position, 1.0)).xyz;
+      #ifndef FITTED
       // Add volume around the deltoids and upper arms without moving the
       // joints, grip, or the shared geometry used by other styles.
       float arm = smoothstep(0.13,0.2,abs(rest.x)) * smoothstep(1.04,1.28,rest.y);
       float volume = 0.012 * muscle0.y + 0.009 * max(muscle0.w,muscle0.z);
       vec3 inflated = rest + normalize(mat3(studioBind) * normal) * arm * volume;
       transformed = (fromRest * vec4(inflated,1.0)).xyz;
+      #endif
       activeMuscles = vec2(influence(uP[0],uP[1],uP[2],uP[3]),
                            influence(uS[0],uS[1],uS[2],uS[3]));
     `);
@@ -42,6 +44,10 @@ export function studioMaterials(rig) {
       #include <color_fragment>
       float x = abs(rest.x), y = rest.y;
       float front = smoothstep(-0.07, 0.04, rest.z);
+      #ifdef FITTED
+      float fabric = 0.0;
+      diffuseColor.rgb = vec3(0.29,0.32,0.35);
+      #else
       float neckline = mix(1.22, 1.32 + 0.058*smoothstep(0.025,0.093,x), front);
       float strap = 0.012 - abs(x - mix(0.091,0.099,smoothstep(1.22,1.40,y)));
       float panel = min(neckline-y, mix(0.17,0.108,smoothstep(1.22,1.35,y))-x);
@@ -57,6 +63,7 @@ export function studioMaterials(rig) {
       vec3 jersey = vec3(0.015,0.02,0.029);
       jersey += vec3(0.013) * (1.0-smoothstep(0.0,0.006,abs(edge)));
       diffuseColor.rgb = mix(vec3(0.29,0.32,0.35), jersey, fabric);
+      #endif
       float rear = (1.0-front) * (1.0-smoothstep(0.14,0.23,x));
       float upper = rear * smoothstep(1.17,1.345,y) * (1.0-smoothstep(1.43,1.52,y));
       float heat = max(activeMuscles.x * (1.0-smoothstep(0.31,0.40,x)), activeMuscles.y * 0.42);
@@ -76,6 +83,12 @@ export function studioMaterials(rig) {
       totalEmissiveRadiance += vec3(0.11,0.17,0.32)*rim*(1.0-0.7*fabric);
     `);
   };
+  return body;
+}
+
+export function studioMaterials(rig) {
+  const mesh = rig.mesh;
+  const body = studioSkin(rig, mesh);
   const head = new THREE.MeshStandardMaterial({
     map: mesh.material.find(m => m.name === 'head')?.map, roughness: 0.65,
   });

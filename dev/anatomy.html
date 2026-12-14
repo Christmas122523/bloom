@@ -52,15 +52,15 @@ if (studio) {
   link.href = q.has('compare') ? '?ex=pull-ups' : '?ex=pull-ups&compare=1';
   document.querySelector('h1').textContent = 'Pull-ups';
   document.querySelector('.sub').textContent = 'Drag to rotate. Red shows working muscles. Switch views to check the grip.';
-  document.querySelector('.lbl').textContent = 'Studio athlete';
-  document.querySelectorAll('.lbl')[1].textContent = 'Previous sculpt';
+  document.querySelector('.lbl').textContent = 'MakeHuman';
+  document.querySelectorAll('.lbl')[1].textContent = 'Rocketbox';
 }
 const figs = [
-  createFigure3D(document.getElementById('a'), id, { ...o, style: studio ? 'studio' : 'anatomy' }),
+  createFigure3D(document.getElementById('a'), id, { ...o, style: studio ? 'fitted' : 'anatomy' }),
 ];
 if (!studio || q.has('compare')) {
   figs.push(createFigure3D(document.getElementById('b'), id,
-    studio ? { ...o, yaw: o.yaw ?? 180, style: 'sculpt' } : o));
+    studio ? { ...o, yaw: o.yaw ?? 180, style: 'studio' } : o));
 }
 if (studio) {
   const turn = document.getElementById('turn');
