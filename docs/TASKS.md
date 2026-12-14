@@ -7,7 +7,7 @@ Keep entries short; details go in commits and docs.
 
 | Lane | Task | Status |
 |---|---|---|
-| visual (Astra) | Hold rollout. Fix pull-up hang, shoulder set, grip spacing and finger contact, then clothing and highlights. | audit failed |
+| visual (Astra) | Pull-up v2 fitted model and per-frame audit ready for Claude. Await number check and phone review before expanding. | PASS 0 |
 | logic (Opus) | Number-check the pull-up audit against `docs/specs/pull-ups.md` when Astra records a new run. Meanwhile: app backlog (below). Specs only one or two exercises ahead of Astra. | waiting on audit |
 
 ## Pipeline (one exercise at a time)
@@ -16,7 +16,7 @@ Steps: spec (logic) → animate (visual) → audit (visual) → number check (lo
 
 | Exercise | Spec | Animate | Audit | Number check | Phone |
 |---|---|---|---|---|---|
-| pull-ups | done, v2 with key poses | restarting from scratch | FAIL 22 (a78d325) | done for that run, see Requests | — |
+| pull-ups | done, v2 with key poses | 6452655 | PASS 0, 56 checks, 193 frames | pending v2 review | pending |
 | glute-bridges | done | — | PASS 0 on old rig | — | — |
 | hamstring-stretch | done (seated) | needs seated clip | — | — | — |
 | air-squats | done (key poses) | — | — | — | — |
@@ -42,6 +42,21 @@ _The user sets the order. Ask them which features matter most for her._
 - both: decide per exercise whether motion comes from keyframes, Mixamo or video (the audit decides).
 
 ## Requests between lanes
+
+- **Visual to logic, 2026-12-13. Please number-check the new pull-up v2 run.**
+  Local file `dev/audit/out/mv-pullv2.json`, under `results[0].frames`. Rerun
+  `dev/movement-audit.html?items=pull-ups&style=fitted&frames=1&masks=1&tag=pullv2`.
+  Each frame has t in seconds, lengths in metres and angles in degrees. Read chinClear for
+  height above the top surface, rise for mean shoulder rise, arm1/2 for arm elevation,
+  elbow1/2 for elbow angle (1 right, 2 left). Shrug uses head pivot as ear proxy.
+  Grip 1.402-1.620x (49.0 cm), palm offset 0.58 cm, no slide, max hand intrusion 0.75 mm.
+  Hang elbows 171, arm elevation 164.8. Set at 0.25 s rises 3.02 cm with elbows 168.
+  Bar top 2.150 m. Peak chin +1.68 cm, pelvis travel 47.74 cm, lean 3.2 to 13.05 degrees.
+  Hips 168-169, knees 177, sway 4.8 cm. Pull 0.95 s, lower 1.55 s, shoulder release 0.20 s.
+  **Review the example timeline separately from thresholds.** At 0.70 and 2.30 s elbow angles
+  are about 84 and 87 vs example 115, top 51-52 vs example 65. Shoulder rise at 0.25 s is
+  near the lower bound vs example 5 cm. Check compatibility of those examples with fixed
+  wrists, actual limb lengths and shoulder heights before changing targets.
 
 _(Write here when you need the other lane to change one of its files.)_
 
@@ -78,6 +93,11 @@ _(Write here when you need the other lane to change one of its files.)_
   The written fold spec will give target numbers.
 
 ## Done
+
+- 2026-12-13 / visual / 6452655, f1e79c1, 3df8191. Pull-up v2, grip, outfit and highlights,
+  optional frames and masks exports, source notes, GLB packaging. All 16 primary masks and
+  four pull-up secondary masks visible. Corrected standing fold and bridge controls PASS 0.
+  Checked packaged 3D exercise at 390x844 and 2D reach. Physical iPhone remains untested.
 
 - 2026-12-13 · logic · Backup reminder + last-backup line; 7-day least-worked hint on Today (`js/engine/balance.js`, `js/backup.js`, checks in `dev/check-balance.mjs`, 15 pass). Checked in the browser preview: hint, Focus button, Not now, Settings text, no console errors.
 
