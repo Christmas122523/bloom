@@ -26,6 +26,10 @@
 // `phase` cards: { at: 'min', of: 'pelvisH', ... } evaluates the rule at the frame where `of` is lowest/highest.
 
 export const CARDS = {
+  'pull-ups': {
+    looks: 'Strict overhand pull-up. Set the shoulders from a full hang, pull the chin above the bar and lower slowly with steady legs.',
+    rules: [], // phase and symmetry checks in pull-up-audit.js
+  },
   'glute-bridges': {
     looks: 'Lying on the back, knees bent ~90°, feet flat. Drive the hips up until shoulders–hips–knees make one straight line, squeeze, lower with control until the hips nearly touch the floor.',
     rules: [

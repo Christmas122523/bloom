@@ -9,6 +9,7 @@ import { EXERCISES } from '../js/data/exercises.js';
 import * as THREE from '../vendor/three/three.module.js';
 import { CARDS, MOCAP_FIX } from './movement-cards.js';
 import './before-specs.js';
+import { pullSetup, pullFrame, pullChecks } from './pull-up-audit.js';
 
 const q = new URLSearchParams(location.search);
 const TAG = q.get('tag') || 'test';
@@ -21,6 +22,10 @@ const wp = o => o.getWorldPosition(V());
 const wq = o => o.getWorldQuaternion(new THREE.Quaternion());
 const DEG = 180 / Math.PI;
 const ang = (a, b) => Math.acos(THREE.MathUtils.clamp(a.dot(b) / (a.length() * b.length() || 1), -1, 1)) * DEG;
+const highlight = id => {
+  const ex = EXERCISES.find(e => e.id === id);
+  return { primary: ex?.primary, secondary: ex?.secondary };
+};
 const names = Object.fromEntries(EXERCISES.map(e => [e.id, e.name]));
 const items = (q.get('items') || '').split(',').filter(Boolean).map(s => {
   const [a, card] = s.split('@'); const [id, c] = a.split(':');
@@ -156,7 +161,7 @@ async function film(item, cycle) {
   const g = cv.getContext('2d'); g.fillStyle = '#17151c'; g.fillRect(0, 0, cv.width, cv.height);
   for (let r = 0; r < yaws.length; r++) {
     stage.innerHTML = '';
-    const fig = createFigure3D(stage, item.id, { style, autoplay: false, interactive: false, yaw: yaws[r][0], ...src(item) });
+    const fig = createFigure3D(stage, item.id, { style, autoplay: false, interactive: false, yaw: yaws[r][0], ...highlight(item.id), ...src(item) });
     await fig.ready;
     if (item.clip) { fig._f.setYaw(yaws[r][0]); }
     const c = fig._f.renderer.domElement;
@@ -176,7 +181,7 @@ async function film(item, cycle) {
 async function auditOne(item) {
   const card = CARDS[item.card];
   stage.innerHTML = '';
-  const fig = createFigure3D(stage, item.id, { style, autoplay: false, interactive: false, ...src(item) });
+  const fig = createFigure3D(stage, item.id, { style, autoplay: false, interactive: false, ...highlight(item.id), ...src(item) });
   await fig.ready;
   const rig = fig._f.rig, cycle = fig.duration;
   // bind-pose axes (model faces +Z, up +Y) expressed in each bone's local frame
@@ -188,13 +193,20 @@ async function auditOne(item) {
     sole: { 1: V(0, -1, 0).applyQuaternion(inv(rig.bones.Bip01_R_Foot)), 2: V(0, -1, 0).applyQuaternion(inv(rig.bones.Bip01_L_Foot)) } };
   void saved;
   const S = [];
-  for (let i = 0; i <= N; i++) { fig.seek((i / N) * cycle); S.push(measure(rig, bind)); }
-  fig.destroy();
+  try {
+    const pull = item.card === 'pull-ups' ? pullSetup(fig._f) : null;
+    for (let i = 0; i <= N; i++) {
+      fig.seek((i / N) * cycle);
+      const frame = measure(rig, bind);
+      if (pull) pullFrame(frame, rig, bind, pull);
+      S.push(frame);
+    }
+  } finally { fig.destroy(); }
   // alternation: which leg is in front (further along the facing direction) at each dip of the pelvis
   const dips = []; for (let i = 0; i < N; i++) { const a = S[(i - 1 + N) % N].M.pelvisH, b = S[i].M.pelvisH, c = S[(i + 1) % N].M.pelvisH; if (b <= a && b < c && Math.max(...S.map(x => x.M.pelvisH)) - b > 0.15) dips.push(i); }
   const fronts = new Set(dips.map(i => (S[i].M.knee1 < S[i].M.knee2 ? 1 : 2)));
   S.forEach(x => { x.M.alternates = fronts.size > 1 ? 1 : 0; });
-  const checks = card ? card.rules.flatMap(r => evalRule(r, S)) : [];
+  const checks = item.card === 'pull-ups' ? pullChecks(S, fig._f.C) : card ? card.rules.flatMap(r => evalRule(r, S)) : [];
   const gen = generic(S, cycle, card);
   const fails = checks.filter(c => !c.ok);
   const score = fails.reduce((a, c) => a + c.rule.sev, 0) + gen.issues.reduce((a, i) => a + i.sev, 0);
@@ -203,9 +215,15 @@ async function auditOne(item) {
   for (const k of ['pelvisH', 'trunk', 'hip1', 'hip2', 'knee1', 'knee2', 'neck', 'gaze', 'headBelowPelvis', 'palmH1', 'palmH2', 'shoulderH1', 'kneeHyper1', 'kneeHyper2', 'footRoll1', 'footRoll2', 'heelH1', 'heelH2', 'toeH1', 'toeH2']) {
     const vs = S.map(x => x.M[k]); ranges[k] = [Math.min(...vs), Math.max(...vs)].map(v => +v.toFixed(Math.abs(v) < 3 ? 3 : 0));
   }
+  if (item.card === 'pull-ups') {
+    for (const k of ['chin','chinProxy','chinClear','width','grip','elbow1','elbow2','pitch','depth','arm1','arm2']) {
+      const vs = S.map(x => x.M[k]);
+      ranges[k] = [Math.min(...vs), Math.max(...vs)].map(v => +v.toFixed(4));
+    }
+  }
   return { item: item.key, id: item.id, clip: item.clip || null, fixed: !!item.fixed, card: item.card, cycleMs: Math.round(cycle), score,
     verdict: fails.some(c => c.rule.sev >= 3) ? 'fail' : score >= 3 ? 'fix' : 'pass', looks: card?.looks,
-    checks: checks.map(c => ({ ok: c.ok, sev: c.rule.sev, why: c.rule.why, side: c.side || null, value: +c.value.toFixed(3), frac: c.frac })),
+    checks: checks.map(c => ({ ok: c.ok, unit: c.rule.unit, sev: c.rule.sev, why: c.rule.why, side: c.side || null, value: +c.value.toFixed(3), frac: c.frac })),
     generic: gen.issues, shake: gen.shake, kink: gen.kink, ranges, film: filmName };
 }
 
@@ -215,7 +233,7 @@ for (const it of items) {
   try {
     const r = await auditOne(it); results.push(r);
     out.insertAdjacentHTML('beforeend', `<section><h2>${names[r.id] || r.id} <small>${r.clip ? 'video: ' + r.clip + (r.fixed ? ' (cleaned)' : '') : 'current keyframes'}</small> — <span class="${r.verdict}">${r.verdict} (${r.score})</span></h2>
-      <p class="looks">${r.looks || 'no movement card'}</p><ul>${r.checks.map(c => `<li class="${c.ok ? 'ok' : 'bad'}">${c.ok ? '✓' : '✗'} ${c.why}${c.side ? ` (${c.side === 1 ? 'right' : 'left'})` : ''} — measured ${fmt(c.value)}${c.frac ? `, off in ${Math.round(c.frac * 100)}% of frames` : ''}</li>`).join('')}
+      <p class="looks">${r.looks || 'no movement card'}</p><ul>${r.checks.map(c => `<li class="${c.ok ? 'ok' : 'bad'}">${c.ok ? '✓' : '✗'} ${c.why}${c.side ? ` (${c.side === 1 ? 'right' : 'left'})` : ''} — measured ${c.unit == null ? fmt(c.value) : c.value + c.unit}${c.frac ? `, off in ${Math.round(c.frac * 100)}% of frames` : ''}</li>`).join('')}
       ${r.generic.map(g => `<li class="bad">✗ ${g.what}</li>`).join('')}</ul>${r.film ? `<img src="audit/out/${r.film}?${Date.now()}">` : ''}</section>`);
   } catch (e) { console.error(e); results.push({ item: it.key, error: String(e) }); out.insertAdjacentHTML('beforeend', `<p class="bad">${it.key}: ${e}</p>`); }
 }
