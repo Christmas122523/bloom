@@ -7,7 +7,7 @@ Keep entries short; details go in commits and docs.
 
 | Lane | Task | Status |
 |---|---|---|
-| visual (Astra) | Free custom sculpt chosen. Review pull-ups only in dev/anatomy.html before expanding. Refine lat definition, clothing and hands, check real iPhone speed. | in review |
+| visual (Astra) | Review prebuilt Rocketbox studio style on pull-ups only. Decide if a dedicated athletic mesh is needed for greater definition and shorts before expanding. | in review |
 | logic (Opus) | Written coaching specs starting with forward fold. Astra implements checks and motion fixes. | open |
 
 ## Next
@@ -21,6 +21,10 @@ Keep entries short; details go in commits and docs.
 _(Write here when you need the other lane to change one of its files.)_
 
 ## Done
+
+- 2026-12-13 · visual · `d773a72` prebuilt pull-up preview with red activation, wider grip and Compare.
+  PASS 0 on general pull-up checks, corrected fold and bridge. Chrome 390 x 844 checked.
+  Full-length pants and surface masks for now. Physical iPhone test pending. No requests for Opus.
 
 - 2026-12-13 · visual · `9baf130` pull-up sculpt, grip, timing, framing and style-aware audit.
   Pull-ups (generic checks), corrected fold and bridge PASS 0. Checked 390 x 844 in Chrome.
