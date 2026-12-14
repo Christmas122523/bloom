@@ -4,7 +4,7 @@
 // For each item: samples one loop (N frames), computes body metrics, scores them against the movement card
 // (dev/movement-cards.js) plus generic naturalness checks, films 3 angles × 8 moments, and saves
 // dev/audit/out/mv-<tag>-<item>.jpg and mv-<tag>.json.
-import { createFigure3D } from '../js/anim3d/figure3d.js';
+import { createFigure3D, MUSCLES } from '../js/anim3d/figure3d.js';
 import { EXERCISES } from '../js/data/exercises.js';
 import * as THREE from '../vendor/three/three.module.js';
 import { CARDS, MOCAP_FIX } from './movement-cards.js';
@@ -15,7 +15,8 @@ const q = new URLSearchParams(location.search);
 const TAG = q.get('tag') || 'test';
 const style = q.get('style') || undefined;
 const FILM = q.get('nofilm') !== '1';
-const N = 96;
+// At 60 samples/s the 3.2 s pull-up includes every v2 key pose.
+// &frames=1 includes t in seconds, &masks=1 tests isolated muscle visibility.
 const stage = document.getElementById('stage'), status = document.getElementById('status'), out = document.getElementById('out');
 const V = (...a) => new THREE.Vector3(...a);
 const wp = o => o.getWorldPosition(V());
@@ -102,6 +103,7 @@ function evalRule(r, S) {
 }
 
 function generic(S, cycle, card) {
+  const N = S.length - 1;
   const issues = [];
   const add = (sev, what) => issues.push({ sev, what });
   const sink = Math.min(...S.map(x => x.M.low)); if (sink < -0.015) add(sink < -0.04 ? 3 : 2, `body sinks ${fmt(-sink)} into the floor`);
@@ -178,12 +180,42 @@ async function film(item, cycle) {
   const name = `mv-${TAG}-${item.key}.jpg`; await save(name, blob, 'image/jpeg'); return name;
 }
 
+// Peak changed pixels in four views, compared with the same unlit pose.
+// A visibility smoke test, not a measure of anatomical accuracy.
+function visibleMasks(fig, id) {
+  const f = fig._f, gl = f.renderer.getContext();
+  const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+  const read = (pixels, primary = [], secondary = []) => {
+    fig.setMuscles({ primary, secondary });
+    f.render();
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+  };
+  const reference = new Uint8Array(w*h*4), trial = reference.slice(), counts = {};
+  const secondary = highlight(id).secondary || [];
+  for (const yaw of [0, 55, 125, 180]) {
+    f.setYaw(yaw);
+    fig.seek(f.C.posterT);
+    read(reference);
+    for (const group of [...MUSCLES, ...secondary.map(m => 'secondary/' + m)]) {
+      if (group.includes('/')) read(trial, [], [group.split('/')[1]]);
+      else read(trial, [group]);
+      let count = 0;
+      for (let i = 0; i < trial.length; i += 4) {
+        if (trial[i]-trial[i+1] - (reference[i]-reference[i+1]) > 20) count++;
+      }
+      counts[group] = Math.max(count, counts[group] || 0);
+    }
+  }
+  return counts;
+}
+
 async function auditOne(item) {
   const card = CARDS[item.card];
   stage.innerHTML = '';
   const fig = createFigure3D(stage, item.id, { style, autoplay: false, interactive: false, ...highlight(item.id), ...src(item) });
   await fig.ready;
-  const rig = fig._f.rig, cycle = fig.duration;
+  const rig = fig._f.rig, compiled = fig._f.C, cycle = fig.duration, N = item.card === 'pull-ups' ? 192 : 96;
+  let masks;
   // bind-pose axes (model faces +Z, up +Y) expressed in each bone's local frame
   const saved = rig.bones.Bip01_Pelvis.quaternion.clone();
   rig.reset(); rig.root.updateMatrixWorld(true);
@@ -198,15 +230,19 @@ async function auditOne(item) {
     for (let i = 0; i <= N; i++) {
       fig.seek((i / N) * cycle);
       const frame = measure(rig, bind);
-      if (pull) pullFrame(frame, rig, bind, pull);
+      if (pull) {
+        pullFrame(frame, rig, bind, pull);
+        frame.M.rise = frame.M.shoulderH - (S[0]?.M.shoulderH ?? frame.M.shoulderH);
+      }
       S.push(frame);
     }
+    if (q.get('masks') === '1') masks = visibleMasks(fig, item.id);
   } finally { fig.destroy(); }
   // alternation: which leg is in front (further along the facing direction) at each dip of the pelvis
   const dips = []; for (let i = 0; i < N; i++) { const a = S[(i - 1 + N) % N].M.pelvisH, b = S[i].M.pelvisH, c = S[(i + 1) % N].M.pelvisH; if (b <= a && b < c && Math.max(...S.map(x => x.M.pelvisH)) - b > 0.15) dips.push(i); }
   const fronts = new Set(dips.map(i => (S[i].M.knee1 < S[i].M.knee2 ? 1 : 2)));
   S.forEach(x => { x.M.alternates = fronts.size > 1 ? 1 : 0; });
-  const checks = item.card === 'pull-ups' ? pullChecks(S, fig._f.C) : card ? card.rules.flatMap(r => evalRule(r, S)) : [];
+  const checks = item.card === 'pull-ups' ? pullChecks(S, compiled) : card ? card.rules.flatMap(r => evalRule(r, S)) : [];
   const gen = generic(S, cycle, card);
   const fails = checks.filter(c => !c.ok);
   const score = fails.reduce((a, c) => a + c.rule.sev, 0) + gen.issues.reduce((a, i) => a + i.sev, 0);
@@ -221,7 +257,11 @@ async function auditOne(item) {
       ranges[k] = [Math.min(...vs), Math.max(...vs)].map(v => +v.toFixed(4));
     }
   }
-  return { item: item.key, id: item.id, clip: item.clip || null, fixed: !!item.fixed, card: item.card, cycleMs: Math.round(cycle), score,
+  // Seconds from the start of this loop. M uses metres and degrees.
+  const frames = q.get('frames') === '1'
+    ? S.map(({ M }, i) => ({ t: +(i * cycle / N / 1000).toFixed(6), ...M }))
+    : undefined;
+  return { frames, masks, item: item.key, id: item.id, clip: item.clip || null, fixed: !!item.fixed, card: item.card, cycleMs: Math.round(cycle), score,
     verdict: fails.some(c => c.rule.sev >= 3) ? 'fail' : score >= 3 ? 'fix' : 'pass', looks: card?.looks,
     checks: checks.map(c => ({ ok: c.ok, unit: c.rule.unit, sev: c.rule.sev, why: c.rule.why, side: c.side || null, value: +c.value.toFixed(3), frac: c.frac })),
     generic: gen.issues, shake: gen.shake, kink: gen.kink, ranges, film: filmName };

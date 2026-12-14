@@ -12,9 +12,8 @@ export function pullSetup(f) {
   let prop, body, hands;
   f.scene.traverseVisible(o => {
     if (o.geometry?.type === 'CylinderGeometry' && Math.abs(Math.sin(o.rotation.z)) > .99) prop = o;
-    // The fitted rig attaches its articulated hands as a non-indexed triangle list.
-    if (o.isSkinnedMesh && !o.geometry.index && o !== f.rig.mesh && !o.geometry.attributes.muscle0) hands = o;
-    if (o.isSkinnedMesh && o.geometry.attributes.muscle0 && o !== f.rig.mesh) body = o;
+    if (o.isSkinnedMesh && o.name === 'BarGrip') hands = o;
+    if (o.isSkinnedMesh && o.name === 'Athlete') body = o;
   });
   if (!prop) throw Error('Pull-up check needs a horizontal bar');
   const jaw = [], feet = [];
@@ -25,7 +24,7 @@ export function pullSetup(f) {
       if (Math.abs(p.getX(i)) < .015 && p.getZ(i) > .025 && p.getY(i) > 1.49 && p.getY(i) < 1.52) jaw.push(i);
       if (p.getY(i) < .1) feet.push(i);
     }
-    if (!jaw.length || !feet.length) throw Error('Check fitted athlete landmarks');
+    if (!jaw.length || !feet.length || !hands) throw Error('Check fitted athlete landmarks');
   }
   return { bar: pos(prop), radius: prop.geometry.parameters.radiusTop, body, hands, jaw, feet };
 }
@@ -41,6 +40,9 @@ export function pullFrame({ P, M }, rig, bind, setup) {
   M.chinProxy = chin.y - bar.y;
   M.chin = (body ? min(jaw.map(height)) : chin.y) - bar.y;
   M.chinClear = M.chin - radius;
+  M.barTop = bar.y + radius;
+  M.shoulderH = (P.shoulder1.y + P.shoulder2.y) / 2;
+  M.shoulderBelowBar = M.barTop - M.shoulderH;
   M.floor = body ? min(feet.map(height)) : Math.min(M.toeH1, M.toeH2);
   if (hands && body) {
     M.intrusion = 0;
@@ -76,16 +78,17 @@ export function pullFrame({ P, M }, rig, bind, setup) {
 export function pullChecks(S, compiled) {
   const frames = S.map(x => x.M), values = k => frames.map(m => m[k]);
   const lo = k => min(values(k)), hi = k => max(values(k));
-  const bottom = frames.find(m => m.pelvisH === lo('pelvisH'));
-  const top = frames.find(m => m.pelvisH === hi('pelvisH'));
+  const bottom = frames[0];
+  const peak = hi('pelvisH');
+  const top = frames.find(m => m.pelvisH === peak);
   const results = [];
-  function check(why, value, unit, lower, upper, sev = 1, side = 0) {
+  function check(why, value, unit, lower, upper, sev = 2, side = 0) {
     if (!Number.isFinite(value)) throw Error('Missing measurement for ' + why);
     results.push({ rule: { why, unit, sev }, value, side, ok: value >= lower && value <= upper });
   }
   const cm = (why, v, l, h = Infinity, sev, s) => check(why, 100 * v, ' cm', l, h, sev, s);
-  const deg = (why, v, l, h, sev, s) => check(why, v, '?', l, h, sev, s);
-  cm('Chin above bar centre at top (>= 0)', top.chin, 0, Infinity, 3);
+  const deg = (why, v, l, h, sev, s) => check(why, v, '\u00b0', l, h, sev, s);
+  cm('Chin above bar surface (0 to 8)', top.chinClear, 0, 8, 3);
   if (bottom.intrusion != null) {
     // Visual tolerance for skin compression, separate from the pose spec.
     check('Hand inside bar (visual limit 3)', hi('intrusion') * 1000, ' mm', 0, 3, 2);
@@ -93,7 +96,9 @@ export function pullChecks(S, compiled) {
   cm('Pelvis rise (>= 38)', span(values('pelvisH')), 38, Infinity, 3);
   cm('Lowest foot clearance (>= 10)', lo('floor'), 10, Infinity, 3);
   cm('Front to back sway (<= 5)', span(values('depth')), 0, 5);
-  deg('Maximum torso lean (<= 20)', hi('trunk'), 0, 20);
+  deg('Top lean (8 to 15)', top.trunk, 8, 15, 2);
+  deg('Top lean maximum (20)', top.trunk, 0, 20, 2);
+  deg('Hang lean (0 to 5)', bottom.trunk, 0, 5, 2);
   deg('Upward head pitch at top (<= 15)', top.pitch, -Infinity, 15);
   cm('Shoulder height difference (<= 2)', hi('shoulderDiff'), 0, 2);
   deg('Elbow asymmetry (<= 8)', hi('elbowDiff'), 0, 8);
@@ -101,36 +106,41 @@ export function pullChecks(S, compiled) {
   deg('Shoulder line roll (<= 4)', hi('roll'), 0, 4);
   cm('Mirrored palms (<= 3)', hi('palmDiff'), 0, 3);
   cm('Mirrored ankles (<= 4)', hi('ankleDiff'), 0, 4);
-  check('Minimum grip ratio (>= 1.2)', lo('grip'), 'x', 1.2, Infinity);
-  check('Maximum grip ratio (<= 1.5)', hi('grip'), 'x', 0, 1.5);
+  check('Minimum grip ratio (>= 1.35)', lo('grip'), 'x', 1.35, Infinity, 2);
+  check('Maximum grip ratio (<= 1.65)', hi('grip'), 'x', 0, 1.65, 2);
+  check('Wide grip limit (1.9)', hi('grip'), 'x', 0, 1.9, 3);
   for (const s of [1, 2]) {
     deg('Hang elbow (minimum 155)', bottom['elbow'+s], 155, 180, 3, s);
-    deg('Top elbow (50 to 80)', top['elbow'+s], 50, 80, 1, s);
-    deg('Hang arm elevation (160 to 170)', bottom['arm'+s], 160, 170, 1, s);
-    deg('Top arm elevation (30 to 50)', top['arm'+s], 30, 50, 1, s);
-    cm('Head pivot to shoulder at top (>= 4)', top['shrug'+s], 4, Infinity, 1, s);
+    deg('Hang elbow (target 165)', bottom['elbow'+s], 165, 180, 2, s);
+    deg('Top elbow (50 to 80)', top['elbow'+s], 50, 80, 2, s);
+    deg('Hang arm elevation (160 to 170)', bottom['arm'+s], 160, 170, 2, s);
+    deg('Top arm elevation (30 to 50)', top['arm'+s], 30, 50, 2, s);
+    cm('Head pivot to shoulder at top (>= 4)', top['shrug'+s], 4, Infinity, 2, s);
     cm('Palm centre to bar axis (<= 1, proxy)', hi('offset'+s), 0, 1, 3, s);
     cm('Lateral palm slide (<= 1)', span(values('slide'+s)), 0, 1, 3, s);
-    for (const joint of ['hip','knee']) {
-      const k = joint+s;
-      deg(joint + ' deviation from bent-leg start (<= 10)', max(values(k).map(v => Math.abs(v-bottom[k]))), 0, 10, 1, s);
-    }
+    deg('Hollow hip minimum (160)', lo('hip'+s), 160, 180, 2, s);
+    deg('Hollow hip low (>= 165)', lo('hip'+s), 165, 180, 2, s);
+    deg('Hollow hip high (<= 172)', hi('hip'+s), 0, 172, 2, s);
+    deg('Straight knee (>= 170)', lo('knee'+s), 170, 180, 2, s);
+    deg('Knee change (<= 10)', span(values('knee'+s)), 0, 10, 2, s);
+    cm('Toe clearance (>= 10)', lo('toeH'+s), 10, Infinity, 3, s);
     // Dimensionless estimates from the project spec, not physiological readings.
     check('Lat shortening estimate (>= 0.25)', .0035*(bottom['arm'+s]-top['arm'+s]), '', .25, Infinity, 3, s);
-    check('Biceps shortening estimate (>= 0.15)', .002*(bottom['elbow'+s]-top['elbow'+s]), '', .15, Infinity, 1, s);
+    check('Biceps shortening estimate (>= 0.15)', .002*(bottom['elbow'+s]-top['elbow'+s]), '', .15, Infinity, 2, s);
   }
-  // Current loop starts in the hang. Ignore the first millimetre of motion.
-  const start = frames.findIndex(m => m.pelvisH > bottom.pelvisH+.001);
-  const peak = frames.findIndex(m => m.pelvisH >= top.pelvisH-.001);
-  let rise = 0;
-  for (const m of frames.slice(Math.max(0,start-1), peak)) {
-    if (Math.min(m.elbow1,m.elbow2) < 160) break;
-    rise = Math.max(rise, m.pelvisH-bottom.pelvisH);
-  }
-  cm('Rise before elbows bend below 160 degrees (3 to 6)', rise, 3, 6, 2);
-  // The authored three poses are hang, shoulder set, top. Holds are separate.
   const moves = compiled.segs.filter(s => s.a !== s.b);
-  if (moves.length === 3 && moves.map(s => s.b).join() === '1,2,0') {
+  let rise = 0;
+  const setEnd = moves[0]?.dur ?? 0;
+  const setFrames = frames.slice(0, 1 + Math.round(setEnd / compiled.cycle * (frames.length - 1)));
+  deg('Both elbows straight through shoulder set (>= 165)', min(setFrames.map(m => Math.min(m.elbow1, m.elbow2))), 165, 180, 2);
+  cm('Shoulder rise at end of set (3 to 6)', setFrames.at(-1).shoulderH - bottom.shoulderH, 3, 6, 2);
+  for (const m of frames) {
+    if (Math.min(m.elbow1, m.elbow2) < 165 || m === top) break;
+    rise = Math.max(rise, m.shoulderH - frames[0].shoulderH);
+  }
+  cm('Shoulder rise before elbows drop below 165 (3 to 6)', rise, 3, 6, 2);
+  // Hang, set, pull, top hold, controlled descent, shoulder release.
+  if (moves.length === 4 && moves.map(s => s.b).join() === '1,2,3,0') {
     const [, pull, lower] = moves.map(s => s.dur / 1000);
     check('Pull after shoulder set (0.8 to 1.2)', pull, ' s', .8, 1.2);
     check('Descent (>= 1.3)', lower, ' s', 1.3, Infinity);
