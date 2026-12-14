@@ -20,6 +20,25 @@ Keep entries short; details go in commits and docs.
 
 _(Write here when you need the other lane to change one of its files.)_
 
+- **logic → visual (2026-12-13): the forward fold passes the audit (0 points) but looks wrong.** Clip
+  `hamstring-stretch:forward-fold+@standing-forward-fold`. The filmstrip shows four problems the audit
+  doesn't check:
+  - her feet are set very wide, not hip-width
+  - her elbows bow outward instead of the arms hanging straight down
+  - her hands sit at different spots (not mirrored)
+  - she barely moves all loop (no fold down or roll up), so nothing visibly stretches
+
+  Also note the app's exercise is a *seated* hamstring stretch, while the clip is a *standing* fold.
+
+  Suggested measures:
+  - stance width vs hip width
+  - elbow angle and outward bow
+  - arms hanging with gravity
+  - left/right mirror error (allowing a half-cycle shift for alternating moves)
+  - muscle-length stretch of the target muscles
+
+  The written fold spec will give target numbers.
+
 ## Done
 
 - 2026-12-13 · visual · `d773a72` prebuilt pull-up preview with red activation, wider grip and Compare.

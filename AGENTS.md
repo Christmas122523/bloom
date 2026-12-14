@@ -8,12 +8,16 @@ GitHub Pages from `main` (see README). Two assistants work on it in separate lan
 
 | Lane | Owner | Owns (edits freely) |
 |---|---|---|
-| **Movement & logic** | Claude Code | `dev/movement-audit.*`, `dev/movement-cards.js`, `dev/audit*`, exercise keyframes `js/anim/anims-*.js`, `js/anim/poses.js`, motion-capture loading and retargeting (`smplSource`, `makeRetarget`, `loadClip` in `js/anim3d/figure3d.js`), `js/data/exercises.js`, coaching text |
-| **Visuals & animation look** | Astra | `js/anim3d/anatomy.js` (muscle figure), scene look in `js/anim3d/figure3d.js` (renderer, lights, camera, floor, props, materials, `addMuscleShader`), `models/`, `css/`, visual demo pages (`dev/anatomy.html`) |
-| **Shared, coordinate first** | both | `js/anim3d/figure3d.js` outside the parts above, `js/app.js`, `sw.js`, `AGENTS.md`, `README.md` |
+| **Animation, models & visuals** | Astra | everything that draws or moves the figure: `js/anim/` (keyframes, poses, body map), `js/anim3d/` (3D figure, muscle figure, retargeting), `models/`, the movement audit and its cards (`dev/movement-audit.*`, `dev/movement-cards.js`, `dev/audit*`), motion capture (`dev/mocap*`, `dev/video-mocap.html`, `dev/colab/`), visual dev pages, `css/` |
+| **Knowledge & app logic** | Claude Code | exercise knowledge and data (`js/data/` — exercises, cues, mistakes, muscles, workout content), workout building and app behaviour (`js/engine/`, `js/views/`, `js/app.js`, `js/store.js`, `js/ui.js`, `js/pwa.js`, `sw.js`), written exercise specs (`docs/specs/`), data checks (`dev/check-*.mjs`) |
+| **Shared, coordinate first** | both | `AGENTS.md`, `README.md`, `ARCHITECTURE.md`, `index.html`, `manifest.webmanifest` |
 
-Editing outside your lane: leave a note in `docs/TASKS.md` → *Requests* and let the owner do it, or say why
-it can't wait. Never reformat or "tidy" a file you don't own.
+Claude Code does **no** animation, model or visual work. Where knowledge meets animation, Claude writes the
+facts (how an exercise is done, which muscles work, what it must look like, measurable targets) in
+`docs/specs/` and `js/data/`; Astra turns them into animation and audit checks.
+
+Editing outside your lane: leave a note in `docs/TASKS.md` → *Requests* and let the owner do it. Never
+reformat or "tidy" a file you don't own.
 
 ## The contract between the lanes
 
@@ -35,7 +39,7 @@ it can't wait. Never reformat or "tidy" a file you don't own.
    worked), then read `docs/TASKS.md`. If `git status` shows the other lane's uncommitted edits, don't touch
    or commit them — ask the user.
 2. Work in small steps. Commit after each finished piece with a clear message saying which lane it is
-   (`[movement] …` or `[visual] …`). Commit only your own lane's files unless agreed.
+   (`[logic] …` for Claude, `[visual] …` for Astra). Commit only your own lane's files unless agreed.
 3. Before stopping: update `docs/TASKS.md` (what you did, what's next, anything for the other lane),
    commit it.
 

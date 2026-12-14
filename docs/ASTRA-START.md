@@ -34,13 +34,12 @@ You own how the animations **look**:
   muscle-highlight shader (`addMuscleShader`)
 - `models/`, `css/`, and the visual demo pages such as `dev/anatomy.html`
 
-Claude Code owns how the body **moves**: exercise keyframes (`js/anim/anims-*.js`, `poses.js`), the
-motion-capture loading and retargeting code in `figure3d.js` (`smplSource`, `makeRetarget`, `loadClip`), the
-movement audit (`dev/movement-audit.*`, `dev/movement-cards.js`), and the exercise data. Don't edit those.
-If you need a change there, write it under **Requests** in `docs/TASKS.md`. Claude does the same for your
-files.
-
-`figure3d.js` contains both lanes. Change only your parts of it, and keep edits small and clearly separated.
+Claude Code owns **knowledge and app logic** only: exercise data, cues and muscles (`js/data/`), workout
+building and app screens (`js/engine/`, `js/views/`, `js/app.js`), and written exercise specs
+(`docs/specs/`) — detailed "how it's done / what it must look like / measurable targets" descriptions for
+you to turn into animation and audit checks. All animation is yours, including keyframes, retargeting,
+motion capture and the movement audit. If you need a change in Claude's files, write it under **Requests**
+in `docs/TASKS.md`.
 
 ## The goal for your first task
 
