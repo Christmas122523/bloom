@@ -1,0 +1,55 @@
+# Working on Bloom — rules for every AI assistant
+
+Bloom is a personal workout PWA (vanilla ES modules, no build step, three.js in `vendor/three`), deployed to
+GitHub Pages from `main` (see README). Two assistants work on it in separate lanes. Read this file and
+`docs/TASKS.md` before starting; update `docs/TASKS.md` before you stop.
+
+## Lanes
+
+| Lane | Owner | Owns (edits freely) |
+|---|---|---|
+| **Movement & logic** | Claude Code | `dev/movement-audit.*`, `dev/movement-cards.js`, `dev/audit*`, exercise keyframes `js/anim/anims-*.js`, `js/anim/poses.js`, motion-capture loading and retargeting (`smplSource`, `makeRetarget`, `loadClip` in `js/anim3d/figure3d.js`), `js/data/exercises.js`, coaching text |
+| **Visuals & animation look** | Astra | `js/anim3d/anatomy.js` (muscle figure), scene look in `js/anim3d/figure3d.js` (renderer, lights, camera, floor, props, materials, `addMuscleShader`), `models/`, `css/`, visual demo pages (`dev/anatomy.html`) |
+| **Shared, coordinate first** | both | `js/anim3d/figure3d.js` outside the parts above, `js/app.js`, `sw.js`, `AGENTS.md`, `README.md` |
+
+Editing outside your lane: leave a note in `docs/TASKS.md` → *Requests* and let the owner do it, or say why
+it can't wait. Never reformat or "tidy" a file you don't own.
+
+## The contract between the lanes
+
+- **Skeleton.** Every figure runs on the Rocketbox `Bip01_*` skeleton driven by `Rig`. A new body or model
+  must keep that skeleton (or map to it) so every exercise animation keeps working.
+- **Figure API.** `createFigure3D(el, exId, opts)` keeps its public methods (`ready, play, pause, seek,
+  setMuscles, setShowMuscles, setSpeed, duration, destroy`) and `_f.rig` for the audit. Visual styles are
+  options (`opts.style`), not forks.
+- **Muscle groups.** Highlighting uses the 16 names in `MUSCLES` (figure3d.js); exercises list them in
+  `primary` / `secondary`. Add a name only by agreement.
+- **The movement audit is the shared quality gate.** Any change to a figure, a model, a retarget or a
+  keyframe is re-checked with `dev/movement-audit.html` (procedure: `docs/phase2/AUDIT-PROCEDURE.md`). A
+  change that turns an exercise from PASS to FIX/FAIL is not done. Visual changes also get a filmstrip
+  look (the audit saves them to `dev/audit/out/`).
+
+## Every session
+
+1. Start with `git status` and `git log --oneline -5` (see what the other lane committed since you last
+   worked), then read `docs/TASKS.md`. If `git status` shows the other lane's uncommitted edits, don't touch
+   or commit them — ask the user.
+2. Work in small steps. Commit after each finished piece with a clear message saying which lane it is
+   (`[movement] …` or `[visual] …`). Commit only your own lane's files unless agreed.
+3. Before stopping: update `docs/TASKS.md` (what you did, what's next, anything for the other lane),
+   commit it.
+
+## Never
+
+- Push to GitHub or deploy without the user's explicit OK (a push to `main` deploys to her phone).
+- Commit anything in `dev/mocap/` or `dev/audit/out/` (licensed clips: Mixamo, GVHMR output, an
+  Instagram reference video; and generated images). Both are git-ignored — keep it that way.
+- Put the user's personal details (name, email) in code, commits or requests to outside services.
+  Commits use the repo-local GitHub no-reply email.
+- Copy another creator's look, characters or footage; references are for ideas only.
+
+## Running it
+
+`python dev/serve.py` (port 8642; also saves audit images via POST `/__save/<name>`). Useful pages:
+`/` app · `/dev/movement-audit.html?items=…` audit · `/dev/before-after.html` · `/dev/anatomy.html?ex=pull-ups`
+muscle figure (`&big=1&still=1` adds close-up helpers `__look` / `__shot`).
