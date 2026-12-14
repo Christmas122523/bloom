@@ -71,7 +71,7 @@ export const EXERCISES = [
     dose: { warmup: { secs: 40 }, hiit: { reps: 30, secs: 40 } }, tempo: 1,
     tags: ['cardio', 'jumping', 'bodyweight', 'standing', 'full-body'],
     summary: 'The classic full-body move that lifts your heart rate fast.',
-    cues: ['Land softly on the balls of your feet', 'Reach all the way overhead', 'Jump feet just wider than your hips', 'Find a steady, bouncy rhythm'],
+    cues: ['Land softly on the balls of your feet', 'Reach all the way overhead', 'Jump your feet out wider than your shoulders', 'Find a steady, bouncy rhythm'],
     mistakes: ['Landing flat-footed → stay springy on your toes', 'Half arm swings → finish with hands overhead'],
     benefits: 'Jacks take your shoulders and hips through big ranges while spiking your heart rate — an efficient way to warm everything at once.',
     easier: 'step-jacks',

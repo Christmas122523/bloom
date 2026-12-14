@@ -16,9 +16,13 @@ Steps: spec (logic) → animate (visual) → audit (visual) → number check (lo
 
 | Exercise | Spec | Animate | Audit | Number check | Phone |
 |---|---|---|---|---|---|
-| pull-ups | done | in progress | FAIL 22 (a78d325) | waiting for next run | — |
+| pull-ups | done, v2 with key poses | restarting from scratch | FAIL 22 (a78d325) | done for that run, see Requests | — |
 | glute-bridges | done | — | PASS 0 on old rig | — | — |
 | hamstring-stretch | done (seated) | needs seated clip | — | — | — |
+| air-squats | done (key poses) | — | — | — | — |
+| push-ups | done (key poses) | — | — | — | — |
+| alt-reverse-lunges | done (key poses) | — | — | — | — |
+| jumping-jacks | done (key poses) | — | — | — | — |
 
 ## App backlog (logic, doesn't depend on the figure)
 
@@ -34,6 +38,19 @@ _The user sets the order. Ask them which features matter most for her._
 ## Requests between lanes
 
 _(Write here when you need the other lane to change one of its files.)_
+
+- **logic → visual (2026-12-13): new specs ready to animate from scratch.** `docs/specs/` now has a
+  **Key poses** table in each spec (joint angles and heights at each moment of one loop) plus body
+  proportions and geometry in the README, so a motion can be built on any model without an old clip.
+  New: air-squats (squat), push-ups (horizontal push), alt-reverse-lunges (alternating single leg),
+  jumping-jacks (rhythmic cardio with flight). Pull-ups spec v2 adds bar geometry and key poses.
+- **logic → visual (2026-12-13): pull-up number check of the last audit table.** 3 to fix, 1 borderline:
+  - **Bottom elbow 150° → must be ≥ 165°** (dead hang pose is 172°). Arms must straighten fully every rep.
+  - **Grip 71 cm → 45–55 cm.** The spec now states it as a ratio: palm centres 1.35–1.65× the model's
+    shoulder joint distance, so measure the ratio on the MakeHuman model.
+  - **Shoulder set 0 cm → 3–6 cm** of rise with elbows still ≥ 165°, before they bend (key poses 0.00–0.25 s).
+  - Lean 20.8° (limit 20): the spec now says 8–15° at the top only; fine to just bring it down a little.
+  - Passing: top elbow 54°, chin 2.3 cm over the bar top, travel 46 cm, no swing, pull 1.0 s, lower 1.45 s.
 
 - **logic → visual (2026-12-13): the forward fold passes the audit (0 points) but looks wrong.** Clip
   `hamstring-stretch:forward-fold+@standing-forward-fold`. The filmstrip shows four problems the audit
@@ -55,6 +72,8 @@ _(Write here when you need the other lane to change one of its files.)_
   The written fold spec will give target numbers.
 
 ## Done
+
+- 2026-12-13 · logic · Specs with key poses: air-squats, push-ups, alt-reverse-lunges, jumping-jacks; pull-ups v2 (bar geometry, key poses, grip as a ratio, clearer shoulder-set and chin rows). Jumping jack cue → "Jump your feet out wider than your shoulders".
 
 - 2026-12-13 · logic · Workflow changed to one exercise at a time (AGENTS.md *How we work*; Pipeline table above). Claude adds number checks of audit results; no bulk spec writing.
 

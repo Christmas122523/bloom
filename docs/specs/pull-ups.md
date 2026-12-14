@@ -11,13 +11,16 @@ back to a full hang with control.
 
 ## Setup (dead hang)
 
-- **Grip:** overhand (palms facing away), thumbs around the bar. Hands 1.2–1.5× shoulder width: for her
-  165 cm figure, palm centres 45–55 cm apart.
+- **Grip:** overhand (palms facing away), thumbs around the bar. Palm centres **1.35–1.65× the model's
+  shoulder joint distance** (the left–right distance between the two shoulder joints): for a 0.33 m
+  shoulder joint distance that is 45–55 cm. Measure the ratio on the model, not centimetres, so a broader
+  or narrower model still gets the right grip.
 - **Arms:** straight (elbows ≥ 165°). Not floppy: the shoulders are "active", pulled slightly down from the
   ears.
 - **Body:** vertical, a long line from hands to feet. Glutes and abs lightly tight.
-- **Legs:** straight and together, feet slightly in front of the hips (a gentle hollow). Bent knees with
-  crossed ankles is also correct, but pick one style and keep it for the whole rep.
+- **Legs:** straight and together, feet slightly in front of the hips (a gentle hollow: `hip` 165–172°).
+  This is the style to animate. (Bent knees with crossed ankles is also correct in real life, but the
+  straight-leg version is cleaner to read and to audit.)
 - **Head:** neutral, eyes forward or slightly up.
 - **Feet:** clear of the floor, at least 10 cm at the bottom.
 
@@ -33,6 +36,39 @@ back to a full hang with control.
 5. **Hang (about 0.3 s):** then the next rep.
 
 The legs stay still throughout. No swinging, kicking or cycling.
+
+## Bar and body geometry
+
+- **Bar reference:** heights are measured to the **top surface** of the bar. Bar diameter about 3 cm.
+- **Bar height:** 2.15 m above the floor, so her pointed toes clear the floor by 10 cm or more in a dead
+  hang (shoulder joint about 0.60 m below the palms, shoulder-to-toe about 1.45 m).
+- **Dead hang:** shoulder joints about 0.58 m below the bar top; head joint about 0.40 m below.
+- **Top:** chin 0–8 cm above the bar top; shoulder joints about 0.12 m below it. So the shoulders (and the
+  pelvis) travel about 0.43–0.50 m in total, 3–6 cm of it from the shoulder set alone.
+- **Lean:** the body tips back as a unit (feet slightly forward), 0–5° at the hang and 8–15° at the top, so
+  the chest, not the face, comes toward the bar.
+
+## Key poses
+
+`armElev` = angle between the upper arm and the torso's downward axis (0 = by the side, 180 = straight
+overhead). `rise` = how far the shoulder joints are above their dead-hang height. `chin` = chin height
+relative to the bar top (negative = below). `shrug` = shoulder joint distance below the ear line.
+
+| t (s) | Moment | **NEW** `elbow` | **NEW** `armElev` | rise | chin | **NEW** `shrug` | `trunk` (lean back) | `hip` |
+|---|---|---|---|---|---|---|---|---|
+| 0.00 | dead hang | 172 | 170 | 0.00 | −0.42 | 2 cm (shoulders up by the ears) | 3 | 170 |
+| 0.25 | shoulder set done | 168 | 165 | 0.05 | −0.37 | 6 cm | 4 | 170 |
+| 0.70 | mid pull | 115 | 105 | 0.24 | −0.18 | 6 cm | 8 | 170 |
+| 1.20 | top | 65 | 40 | 0.46 | +0.04 | 5 cm | 12 | 168 |
+| 1.45 | top ends | 65 | 40 | 0.46 | +0.04 | 5 cm | 12 | 168 |
+| 2.30 | mid lower | 115 | 105 | 0.24 | −0.18 | 6 cm | 8 | 170 |
+| 3.00 | arms straight | 168 | 165 | 0.05 | −0.37 | 6 cm | 4 | 170 |
+| 3.20 | shoulders released (dead hang) → loop | 172 | 170 | 0.00 | −0.42 | 2 cm | 3 | 170 |
+
+- **The shoulder set (0.00 → 0.25) is the only part where the body rises with straight arms.** The elbows
+  must not start bending until it is done.
+- The elbows travel down and slightly forward (about 20° in front of the body) to end beside the ribs.
+- Hands never move on the bar. Legs and feet never move relative to the pelvis.
 
 ## Muscles
 
@@ -60,16 +96,16 @@ The legs stay still throughout. No swinging, kicking or cycling.
 
 | Metric | Phase | Target | Severity | Why |
 |---|---|---|---|---|
-| **NEW** `chinOverBar` | top | chin (front of the jaw, about 3 cm below and in front of the head joint) ≥ bar height | must | defines a full rep |
+| **NEW** `chinOverBar` | top | chin (front of the jaw, about 3 cm below and in front of the head joint) 0–8 cm above the bar's top surface | must | defines a full rep |
 | `pelvisH` | range | 0.42–0.55 m (must ≥ 0.38) | must | the full pull from a dead hang |
-| **NEW** `elbow*` | bottom | ≥ 165° | must ≥ 155 | starts every rep from a full hang |
+| **NEW** `elbow*` | bottom | ≥ 165° (must ≥ 155) | must | starts every rep from a full hang; the dead hang pose is 170–175° |
 | **NEW** `elbow*` | top | 50–80° | should | elbows bent to the ribs |
 | **NEW** `armElevation*` | bottom → top | about 165° → 30–50° | should | arms sweep down to the sides |
-| **NEW** `scapSet` | after shoulder set, before elbows bend | body rises 3–6 cm with elbows ≥ 160° | should | shoulder blades first |
+| **NEW** `scapSet` | start of each rep | shoulder joints rise 3–6 cm from the dead hang **while both elbows are still ≥ 165°** | should | shoulder blades first |
 | **NEW** `shrug*` | top | shoulder joint ≥ 4 cm below the ear line (not hunched) | should | shoulders down at the top |
-| **NEW** `gripWidth` | all | palms 1.2–1.5× the shoulder-joint distance | should | the right grip |
+| **NEW** `gripWidth` | all | palm centres 1.35–1.65× the model's shoulder joint distance (must ≤ 1.9×) | should | the right grip; > 1.9× is a wide-grip pull-up |
 | `palm*` vs bar | all | palms stay on the bar (≤ 1 cm off, no sliding along it) | must | hands don't leave or slide |
-| `trunk` | all | ≤ 20° (slight lean back at the top) | should | vertical body |
+| `trunk` | top | 8–15° lean back (should ≤ 20) | should | chest to the bar, not a swing |
 | `hip*` | all | ≥ 160° (hollow); or stays within 10° of its start (bent-knee style) | should | legs still, no kick |
 | `knee*` | all | constant within 10° for the chosen style | should | no cycling legs |
 | **NEW** `sway` | all | pelvis travels ≤ 5 cm front-to-back | should | no swinging or kipping |
@@ -114,6 +150,6 @@ Both sides mirror each other (no half-cycle shift).
 
 ## Notes for the app text
 
-Accurate as is. Optional additions:
+Accurate as is ("just wider than shoulders" matches the grip ratio). Optional additions:
 - a mistake: "Craning your chin to reach the bar → pull your chest up instead"
 - a mistake: "Shrugging at the top → keep shoulders away from ears"

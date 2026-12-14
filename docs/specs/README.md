@@ -11,6 +11,9 @@ agree with it.
    and the variant shown.
 2. **Setup**: start position, body part by body part.
 3. **Movement**: phases in order, with timing.
+3b. **Key poses**: a timeline table of joint angles and heights at each key moment of one loop, so the
+   motion can be built from scratch on any model without an existing clip. Values between rows are smooth
+   (ease in and out) unless the spec says otherwise.
 4. **Muscles**: which work and *how*.
    - **shorten**: concentric, lifting.
    - **lengthen**: eccentric (lowering) or a passive stretch.
@@ -51,3 +54,23 @@ Metrics marked **NEW** don't exist in the audit yet; each spec says how to measu
 165 cm tall, so body measurements are scaled to that height.
 
 Numbers describe an **average, reasonably fit woman** doing the demo version, not an elite athlete.
+
+## Body proportions (165 cm figure)
+
+Use these to turn angles into positions. If the model's own segment lengths differ, keep the angles and
+scale the heights and distances to the model; ratios matter more than absolute values.
+
+| Segment | Length | Segment | Length |
+|---|---|---|---|
+| thigh (hip joint → knee) | 0.40 m | upper arm (shoulder → elbow) | 0.31 m |
+| shin (knee → ankle) | 0.41 m | forearm (elbow → wrist) | 0.24 m |
+| ankle joint height | 0.07 m | shoulder joint → palm centre | about 0.60 m |
+| standing hip joint height | about 0.88 m | standing shoulder joint height | about 1.35 m |
+| hip joint distance (left–right) | 0.17 m | shoulder joint distance (left–right) | 0.33 m |
+
+**Sagittal geometry** (side view, everything measured from vertical, forward = positive):
+- `hip` = 180 − thigh angle − trunk angle
+- `knee` = 180 − thigh angle − shin angle (shin tilting forward = knee ahead of ankle)
+- `pelvisH` ≈ ankle height + shin × cos(shin angle) + thigh × cos(thigh angle)
+
+Key-pose tables are built to satisfy these, so a pose that breaks them has a typo.
