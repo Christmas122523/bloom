@@ -96,13 +96,6 @@ export async function mountFitted(rig, scene, mask) {
     const g = o.geometry;
     bindSurface(g, skeleton, o.name);
     if (o.name === 'Eyes') { o.material.alphaTest = 0.4; o.material.transparent = false; o.material.depthWrite = true; }
-    if (o.name === 'Hair') {
-      o.material.transparent = false;
-      o.material.alphaTest = 0.36;
-      o.material.depthWrite = true;
-      o.material.side = T.DoubleSide;
-      o.material.color.setScalar(0.21);
-    }
     const part = attach(g, o.material);
     if (o.name === 'Athlete') {
       mask(part, rig.bones);
