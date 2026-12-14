@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bloom · mocap test</title>
+<link rel="stylesheet" href="../css/tokens.css">
+<style>
+  body { margin: 0; padding: 14px; background: var(--bg, #111116); color: var(--text, #eee); font: 14px/1.4 system-ui, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 2px; }
+  .sub { color: var(--text-3, #999); margin: 0 0 12px; font-size: 13px; }
+  .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+  button, select { background: var(--surface-2, #23232c); color: inherit; border: 1px solid var(--line, #333); border-radius: 10px; padding: 7px 10px; font: inherit; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .card { background: radial-gradient(120% 90% at 50% 20%, #26232f 0%, #17161c 70%); border-radius: 18px; overflow: hidden; position: relative; height: 380px; }
+  .lbl { position: absolute; left: 12px; top: 10px; font-size: 12px; color: var(--text-2, #ccc); z-index: 2; }
+  .lbl b { color: #ff8fb1; }
+  h2 { font-size: 15px; margin: 6px 0; }
+  @media (max-width: 700px) { .row { grid-template-columns: 1fr; } .card { height: 320px; } }
+</style>
+</head>
+<body>
+<h1>Motion capture test</h1>
+<p class="sub">Left: today's hand-made animation. Right: a recorded Mixamo clip on the same model. Drag to turn her.</p>
+<div class="bar"><button id="pp">Pause</button>
+  <select id="spd"><option value="0.5">0.5×</option><option value="1" selected>1×</option></select>
+  <label><input type="checkbox" id="mus" checked> muscles</label></div>
+<div id="rows"></div>
+<script type="module">
+import { createFigure3D } from '../js/anim3d/figure3d.js';
+const TESTS = [
+  { title: 'Burpees', id: 'burpees', clip: 'burpees' },
+  { title: 'Push-ups', id: 'push-ups', clip: 'push-ups' },
+  { title: 'Sit-ups', id: 'bicycle-crunch', clip: 'sit-ups', note: 'today: bicycle crunch (the app has no sit-up)', primary: ['abs'], secondary: ['obliques'] },
+];
+const figs = [];
+const rows = document.getElementById('rows');
+for (const t of TESTS) {
+  rows.insertAdjacentHTML('beforeend', `<h2>${t.title}</h2><div class="row">
+    <div class="card"><span class="lbl">Current${t.note ? ' — ' + t.note : ''}</span><div class="a" style="height:100%"></div></div>
+    <div class="card"><span class="lbl"><b>Mocap</b></span><div class="b" style="height:100%"></div></div></div>`);
+  const r = rows.lastElementChild;
+  const o = t.primary ? { primary: t.primary, secondary: t.secondary } : {};
+  figs.push(createFigure3D(r.querySelector('.a'), t.id, o));
+  const m = createFigure3D(r.querySelector('.b'), t.id, { ...o, mocap: `./mocap/${t.clip}.fbx` });
+  m.ready.then(() => { window.__mocapReady = (window.__mocapReady || 0) + 1; });
+  figs.push(m);
+}
+window.__figs = figs;
+let playing = true;
+document.getElementById('pp').onclick = e => { playing = !playing; figs.forEach(f => playing ? f.play() : f.pause()); e.target.textContent = playing ? 'Pause' : 'Play'; };
+document.getElementById('spd').onchange = e => figs.forEach(f => f.setSpeed(+e.target.value));
+document.getElementById('mus').onchange = e => figs.forEach(f => f.setShowMuscles(e.target.checked));
+</script>
+</body>
+</html>

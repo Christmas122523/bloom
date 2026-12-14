@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bloom · movement audit</title>
+<style>
+  body { margin: 0; padding: 14px; background: #111116; color: #eee; font: 14px/1.45 system-ui, sans-serif; }
+  #stage { position: fixed; right: 0; bottom: 0; width: 340px; height: 420px; opacity: 0.02; pointer-events: none; }
+  h1 { font-size: 18px; margin: 0 0 6px; } h2 { font-size: 15px; margin: 18px 0 4px; } small { color: #999; font-weight: 400; }
+  .looks { color: #aaa; margin: 0 0 6px; font-size: 13px; }
+  ul { margin: 0 0 8px; padding-left: 18px; } li.ok { color: #8fd19e; } li.bad { color: #ff9a9a; }
+  .pass { color: #8fd19e; } .fix { color: #ffd27a; } .fail { color: #ff8080; }
+  img { max-width: 100%; border-radius: 8px; }
+</style>
+</head>
+<body>
+<h1>Movement audit</h1>
+<div id="status">starting…</div>
+<div id="out"></div>
+<div id="stage"></div>
+<script type="module" src="./movement-audit.js"></script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bloom · mocap catalog</title>
+<style>
+  body { margin: 0; padding: 14px; background: #111116; color: #eee; font: 13px/1.4 system-ui, sans-serif; }
+  #stage { width: 360px; height: 300px; position: fixed; right: 0; bottom: 0; opacity: 0.02; pointer-events: none; }
+  pre { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Mocap clip catalog</h1>
+<p>Films every clip in dev/mocap/lib on the athlete (two angles) and measures it. ?clips=a,b to limit.</p>
+<pre id="log"></pre>
+<div id="stage"></div>
+<script type="module">
+import * as THREE from '../vendor/three/three.module.js';
+import { FBXLoader } from '../vendor/three/addons/loaders/FBXLoader.js';
+import { createFigure3D } from '../js/anim3d/figure3d.js';
+const log = t => (document.getElementById('log').textContent += t + '\n');
+const qs = new URLSearchParams(location.search);
+let names = qs.get('clips')?.split(',');
+if (!names) names = await (await fetch('./mocap/lib/')).text().then(h => [...h.matchAll(/href="([^"]+)\.fbx"/g)].map(m => decodeURIComponent(m[1])));
+const results = [];
+const save = (name, body) => fetch('/__save/' + name, { method: 'POST', body });
+for (const n of names) {
+  const url = `./mocap/lib/${n}.fbx`;
+  // --- stats from the source skeleton
+  const fbx = await new FBXLoader().loadAsync(url); fbx.scale.setScalar(0.01); fbx.updateMatrixWorld(true);
+  const B = {}; fbx.traverse(o => { if (o.isBone) B[o.name.replace(/^mixamorig:?/, '')] = o; });
+  const clip = fbx.animations[0], mixer = new THREE.AnimationMixer(fbx); mixer.clipAction(clip).play();
+  const wp = o => o.getWorldPosition(new THREE.Vector3());
+  const keys = ['Hips', 'Head', 'LeftHand', 'RightHand', 'LeftFoot', 'RightFoot'];
+  const at = t => { mixer.setTime(t); fbx.updateMatrixWorld(true); return keys.map(k => wp(B[k])); };
+  const S = 24, fp = [];
+  let hipLo = 9, hipHi = -9, headLo = 9;
+  for (let i = 0; i <= S; i++) { const p = at(clip.duration * i / S); fp.push(p); hipLo = Math.min(hipLo, p[0].y); hipHi = Math.max(hipHi, p[0].y); headLo = Math.min(headLo, p[1].y); }
+  const first = fp[0], lastP = fp[S];
+  const loopErr = Math.max(...first.map((v, i) => v.distanceTo(lastP[i]))); // m
+  const travel = Math.hypot(lastP[0].x - first[0].x, lastP[0].z - first[0].z);
+  // relative fingerprint (positions relative to hips) for duplicate detection
+  const sig = fp.flatMap(p => p.slice(1).flatMap(v => [v.x - p[0].x, v.y - p[0].y, v.z - p[0].z]).concat([p[0].y]));
+  // --- filmstrip on the athlete
+  const box = document.getElementById('stage');
+  const F = createFigure3D(box, 'air-squats', { mocap: url, autoplay: false, interactive: false, quietFail: true, primary: [], secondary: [] });
+  let strip = 'no';
+  try {
+    await F.ready;
+    const f = F._f, c = f.renderer.domElement, W = 200, H = Math.round(W * c.height / c.width);
+    const out = document.createElement('canvas'); out.width = W * 8; out.height = H * 2; const g = out.getContext('2d');
+    g.fillStyle = '#16151b'; g.fillRect(0, 0, out.width, out.height);
+    for (let row = 0; row < 2; row++) {
+      f.setYaw(row === 0 ? -62 : 25);
+      for (let i = 0; i < 8; i++) { F.seek(f.C.cycle * i / 8); g.drawImage(c, i * W, row * H, W, H); }
+    }
+    g.fillStyle = '#fff'; g.font = '14px system-ui'; g.fillText(`${n}  ·  ${clip.duration.toFixed(1)} s`, 8, 18);
+    await save(`cat-${n}.jpg`, await new Promise(r => out.toBlob(r, 'image/jpeg', 0.8)));
+    strip = 'ok';
+  } catch (e) { strip = 'fail ' + e.message; }
+  F.destroy();
+  const r = { name: n, dur: +clip.duration.toFixed(2), loopErrCm: +(loopErr * 100).toFixed(1), travelCm: +(travel * 100).toFixed(0),
+    hipLoCm: +(hipLo * 100).toFixed(0), hipHiCm: +(hipHi * 100).toFixed(0), headLoCm: +(headLo * 100).toFixed(0), strip, sig };
+  results.push(r);
+  log(`${n}: ${r.dur}s loopErr ${r.loopErrCm}cm travel ${r.travelCm}cm hips ${r.hipLoCm}-${r.hipHiCm}cm ${strip}`);
+}
+// duplicates: mean distance between fingerprints (only same duration-ish)
+const dups = [];
+for (let i = 0; i < results.length; i++) for (let j = i + 1; j < results.length; j++) {
+  const a = results[i], b = results[j];
+  if (a.sig.length !== b.sig.length || Math.abs(a.dur - b.dur) > 0.05) continue;
+  const d = Math.sqrt(a.sig.reduce((s, v, k) => s + (v - b.sig[k]) ** 2, 0) / a.sig.length);
+  if (d < 0.02) dups.push([a.name, b.name, +(d * 100).toFixed(2)]);
+}
+results.forEach(r => delete r.sig);
+await save('catalog.json', JSON.stringify({ results, dups }, null, 1));
+log('DUPLICATES: ' + JSON.stringify(dups));
+window.__catDone = true;
+</script>
+</body>
+</html>

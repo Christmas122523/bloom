@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bloom · anatomy figure</title>
+<link rel="stylesheet" href="../css/tokens.css">
+<style>
+  body { margin: 0; padding: 14px; background: var(--bg, #111116); color: var(--text, #eee); font: 14px/1.4 system-ui, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 2px; } .sub { color: var(--text-3, #999); margin: 0 0 12px; font-size: 13px; }
+  .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+  button, select { background: var(--surface-2, #23232c); color: inherit; border: 1px solid var(--line, #333); border-radius: 10px; padding: 7px 10px; font: inherit; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .card { background: radial-gradient(120% 90% at 50% 20%, #26232f 0%, #17161c 70%); border-radius: 18px; overflow: hidden; position: relative; height: 620px; }
+  .lbl { position: absolute; left: 12px; top: 10px; font-size: 12px; color: var(--text-2, #ccc); z-index: 2; }
+  @media (max-width: 760px) { .row { grid-template-columns: 1fr; } .card { height: 480px; } }
+</style>
+</head>
+<body>
+<h1>Anatomy figure — prototype</h1>
+<p class="sub">Every muscle is its own shape, so any group can light up. Drag to turn her around. Glowing: lats + biceps (main), upper back, forearms, shoulders (secondary).</p>
+<div class="bar"><button id="pp">Pause</button>
+  <select id="spd"><option value="0.5">0.5×</option><option value="1" selected>1×</option></select>
+  <label><input type="checkbox" id="mus" checked> muscles</label>
+  <select id="ex"></select></div>
+<div class="row">
+  <div class="card"><span class="lbl">Anatomy figure</span><div id="a" style="height:100%"></div></div>
+  <div class="card"><span class="lbl">Today's model</span><div id="b" style="height:100%"></div></div>
+</div>
+<script type="module">
+import { createFigure3D } from '../js/anim3d/figure3d.js';
+import { EXERCISES } from '../js/data/exercises.js';
+const q = new URLSearchParams(location.search), id = q.get('ex') || 'pull-ups';
+const ex = EXERCISES.find(e => e.id === id) || {};
+const sel = document.getElementById('ex');
+for (const e of EXERCISES) sel.add(new Option(e.name, e.id, false, e.id === id));
+sel.onchange = () => { location.search = '?ex=' + sel.value; };
+const o = { primary: ex.primary || [], secondary: ex.secondary || [], yaw: q.has('yaw') ? +q.get('yaw') : undefined, autoplay: !q.has('still') };
+const figs = [createFigure3D(document.getElementById('a'), id, { ...o, style: 'anatomy' }), createFigure3D(document.getElementById('b'), id, o)];
+window.__figs = figs;
+// inspection helpers: close-up camera + save the canvas at full resolution (dev/audit/out/<name>.jpg)
+window.__look = (tx, ty, tz, yawDeg, dist, fov = 30, ms) => {
+  const f = figs[0]._f, cam = f.cam;
+  if (ms != null) figs[0].seek(ms);
+  const y = yawDeg * Math.PI / 180;
+  cam.fov = fov; cam.position.set(tx + Math.sin(y) * dist, ty + 0.05, tz + Math.cos(y) * dist); cam.lookAt(tx, ty, tz); cam.updateProjectionMatrix();
+  f.render();
+};
+window.__shot = async name => {
+  const f = figs[0]._f; f.render();
+  const blob = await (await fetch(f.renderer.domElement.toDataURL('image/jpeg', 0.92))).blob();
+  return (await fetch('/__save/' + name + '.jpg', { method: 'POST', body: blob })).status;
+};
+if (q.has('big')) document.getElementById('a').parentElement.style.height = '900px';
+Promise.all(figs.map(f => f.ready)).then(() => { window.__ready = true; });
+let playing = !q.has('still');
+document.getElementById('pp').onclick = e => { playing = !playing; figs.forEach(f => playing ? f.play() : f.pause()); e.target.textContent = playing ? 'Pause' : 'Play'; };
+document.getElementById('spd').onchange = e => figs.forEach(f => f.setSpeed(+e.target.value));
+document.getElementById('mus').onchange = e => figs.forEach(f => f.setShowMuscles(e.target.checked));
+</script>
+</body>
+</html>

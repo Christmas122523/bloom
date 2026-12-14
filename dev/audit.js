@@ -23,6 +23,7 @@ const q = new URLSearchParams(location.search);
 const only = q.get('ids') ? q.get('ids').split(',') : null;
 const TAG = q.get('tag') || 'current';
 const FILM = q.get('nofilm') !== '1';
+const MOCAP = q.get('mocap') ? Object.fromEntries(q.get('mocap').split(',').map(p => p.split(':'))) : {}; // id:clip → dev/mocap/video/<clip>.json
 const N = 96;
 const stage = document.getElementById('stage');
 const status = document.getElementById('status');
@@ -116,7 +117,8 @@ function staticBoxes(scene, rig) {
 async function auditOne(id) {
   stage.innerHTML = '';
   const spec = ANIMS[id];
-  const fig = createFigure3D(stage, id, { autoplay: false, interactive: false });
+  const mo = MOCAP[id] ? { mocap: `./mocap/video/${MOCAP[id]}.json` } : {};
+  const fig = createFigure3D(stage, id, { autoplay: false, interactive: false, ...mo });
   await fig.ready;
   const f = fig._f, rig = f.rig, cycle = fig.duration;
   const snap = makeSnap(rig);
@@ -130,9 +132,9 @@ async function auditOne(id) {
     rig.headUpLocal = new THREE.Vector3(0, 1, 0).applyQuaternion(rig.bones.Bip01_Head.getWorldQuaternion(new THREE.Quaternion()).invert());
   }
   const bic = bicepsLocal(rig);
-  const usesPin = !!spec.pin || spec.frames.some(fr => fr.pin || fr.air);
-  const usesAir = spec.frames.some(fr => fr.air);
-  const linear = spec.frames.filter(fr => fr.ease === 'linear').length;
+  const usesPin = !mo.mocap && (!!spec.pin || spec.frames.some(fr => fr.pin || fr.air));
+  const usesAir = !mo.mocap && spec.frames.some(fr => fr.air);
+  const linear = mo.mocap ? 0 : spec.frames.filter(fr => fr.ease === 'linear').length;
 
   fig.seek(0);
   const boxes0 = staticBoxes(f.scene, rig);
@@ -303,7 +305,7 @@ async function auditOne(id) {
     fig.destroy();
     stage.innerHTML = '';
     const side = spec.view !== 'front';
-    const alt = createFigure3D(stage, id, { autoplay: false, interactive: false, yaw: side ? 28 : 100 });
+    const alt = createFigure3D(stage, id, { autoplay: false, interactive: false, yaw: side ? 28 : 100, ...mo });
     await alt.ready;
     shoot(alt, 1);
     alt.destroy();

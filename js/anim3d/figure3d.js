@@ -905,6 +905,289 @@ function floorTexture() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+// ------------------------------------------------------------------------------------------------
+// Motion capture (prototype): a Mixamo FBX clip retargeted onto the athlete.
+//   Each mapped bone copies the SOURCE bone's world rotation change since its T-pose bind, corrected
+//   so limb directions match (Rocketbox and Mixamo bind poses differ slightly). Hips translation is
+//   scaled by leg length; the body is kept on the floor with a per-frame offset from the skinned mesh.
+// ------------------------------------------------------------------------------------------------
+const clipCache = new Map();
+function loadClip(url) {
+  if (!clipCache.has(url)) clipCache.set(url, /\.json(\?|$)/.test(url)
+    ? fetch(url).then(r => r.json()).then(smplSource)
+    : new FBXLoader().loadAsync(url).then(fbx => {
+      fbx.scale.setScalar(0.01); fbx.updateMatrixWorld(true);
+      return fbx;
+    }));
+  return clipCache.get(url);
+}
+
+// Video-derived motion (GVHMR → SMPL-X body, 22 joints, axis-angle per joint) turned into a Mixamo-named
+// skeleton + clip, so the same retarget applies. One clean repetition is cut out so the clip loops;
+// the body is turned to face +Z and set on the floor.
+const SMPL_NAMES = ['Hips', 'LeftUpLeg', 'RightUpLeg', 'Spine', 'LeftLeg', 'RightLeg', 'Spine1', 'LeftFoot', 'RightFoot', 'Spine2',
+  'LeftToeBase', 'RightToeBase', 'Neck', 'LeftShoulder', 'RightShoulder', 'Head', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm',
+  'LeftHand', 'RightHand'];
+function smplSource(d) {
+  const J = 22, n = d.frames, P = d.parents, fps = d.fps || 25;
+  const jt = (f, j) => V(d.joints[(f * J + j) * 3], d.joints[(f * J + j) * 3 + 1], d.joints[(f * J + j) * 3 + 2]);
+  // facing: left hip − right hip points to the body's left (+X when facing +Z)
+  const lr = V();
+  for (let f = 0; f < n; f++) lr.add(jt(f, 1).sub(jt(f, 2)));
+  const yaw = new THREE.Quaternion().setFromUnitVectors(V(lr.x, 0, lr.z).normalize(), V(1, 0, 0));
+  // pick a loop: the frame pair (a, b) 1.2–7 s apart whose body poses match best
+  const feat = f => { const p = jt(f, 0); const o = [p.y]; for (let j = 1; j < J; j++) { const v = jt(f, j).sub(p).applyQuaternion(yaw); o.push(v.x, v.y, v.z); } return o; };
+  const F = Array.from({ length: n }, (_, f) => feat(f));
+  const dist = (a, b) => { let s = 0; for (let i = 0; i < F[a].length; i++) s += (F[a][i] - F[b][i]) ** 2; return Math.sqrt(s / F[a].length); };
+  let best = [0, n - 1], bs = Infinity;
+  const lo = Math.round(1.2 * fps), hi = Math.round(7 * fps);
+  for (let a = 0; a < n; a++) for (let b = a + lo; b < Math.min(n, a + hi); b++) {
+    const s = dist(a, b) - 0.004 * (b - a) / fps; // slight preference for a full, unhurried rep
+    if (s < bs) { bs = s; best = [a, b]; }
+  }
+  const [a, b] = d.loop || best;
+  // floor and centre from the chosen segment
+  let floor = Infinity; const ctr = V();
+  for (let f = a; f <= b; f++) { for (let j = 0; j < J; j++) floor = Math.min(floor, jt(f, j).y); ctr.add(jt(f, 0)); }
+  ctr.divideScalar(b - a + 1); floor -= 0.03;
+  // skeleton in the SMPL rest pose (all joint frames aligned with the world)
+  const rest = j => V(d.rest[j * 3], d.rest[j * 3 + 1], d.rest[j * 3 + 2]);
+  const root = new THREE.Group(), bones = [];
+  let restLow = Infinity; for (let j = 0; j < J; j++) restLow = Math.min(restLow, rest(j).y);
+  for (let j = 0; j < J; j++) {
+    const bn = new THREE.Bone(); bn.name = SMPL_NAMES[j];
+    // bind: standing on the floor (lowest rest joint ≈ 3 cm above the sole), so the height ratio is right
+    bn.position.copy(P[j] < 0 ? V(0, rest(j).y - restLow + 0.03, 0) : rest(j).sub(rest(P[j])));
+    (P[j] < 0 ? root : bones[P[j]]).add(bn); bones.push(bn);
+  }
+  // tracks
+  const times = [], qs = Array.from({ length: J }, () => []), pos = [];
+  const aa = (arr, i) => { const v = V(arr[i], arr[i + 1], arr[i + 2]), ang = v.length(); return ang < 1e-8 ? new THREE.Quaternion() : new THREE.Quaternion().setFromAxisAngle(v.divideScalar(ang), ang); };
+  for (let f = a; f <= b; f++) {
+    times.push((f - a) / fps);
+    for (let j = 0; j < J; j++) {
+      const q = j === 0 ? yaw.clone().multiply(aa(d.go, f * 3)) : aa(d.bp, f * 63 + (j - 1) * 3);
+      qs[j].push(q.x, q.y, q.z, q.w);
+    }
+    const p = jt(f, 0).sub(ctr).applyQuaternion(yaw); p.y += ctr.y - floor;
+    pos.push(p.x, p.y, p.z);
+  }
+  // close the loop: blend the last 6 frames toward the first
+  const m = times.length, K = Math.min(6, m >> 2);
+  for (let i = 0; i < K; i++) {
+    const u = (i + 1) / (K + 1), fi = m - K + i;
+    for (let j = 0; j < J; j++) {
+      const q = new THREE.Quaternion().fromArray(qs[j], fi * 4).slerp(new THREE.Quaternion().fromArray(qs[j], 0), u);
+      q.toArray(qs[j], fi * 4);
+    }
+    for (let c = 0; c < 3; c++) pos[fi * 3 + c] += (pos[c] - pos[fi * 3 + c]) * u;
+  }
+  const tracks = bones.map((bn, j) => new THREE.QuaternionKeyframeTrack(`${bn.name}.quaternion`, times, qs[j]));
+  tracks.push(new THREE.VectorKeyframeTrack('Hips.position', times, pos));
+  root.animations = [new THREE.AnimationClip(d.name || 'video', times[m - 1] + 1 / fps, tracks)];
+  root.userData.loop = [a, b, +bs.toFixed(4)];
+  root.userData.footAim = true;
+  root.updateMatrixWorld(true);
+  return root;
+}
+const MIX_MAP = (() => {
+  const m = { Hips: 'Bip01_Pelvis', Spine: 'Bip01_Spine', Spine1: 'Bip01_Spine1', Spine2: 'Bip01_Spine2', Neck: 'Bip01_Neck', Head: 'Bip01_Head' };
+  const limb = { Shoulder: 'Clavicle', Arm: 'UpperArm', ForeArm: 'Forearm', Hand: 'Hand', UpLeg: 'Thigh', Leg: 'Calf', Foot: 'Foot', ToeBase: 'Toe0' };
+  const fing = { Thumb: 0, Index: 1, Middle: 2, Ring: 3, Pinky: 4 };
+  for (const [mx, rb] of [['Left', 'L'], ['Right', 'R']]) {
+    for (const k in limb) m[mx + k] = `Bip01_${rb}_${limb[k]}`;
+    for (const f in fing) for (const seg of [1, 2, 3]) m[`${mx}Hand${f}${seg}`] = `Bip01_${rb}_Finger${fing[f]}${seg === 1 ? '' : seg - 1}`;
+  }
+  return m;
+})();
+// bones whose direction (bone → child) is matched explicitly: [mixamo bone, mixamo child, rocketbox child]
+const MIX_AIM = [];
+for (const [mx, rb] of [['Left', 'L'], ['Right', 'R']]) {
+  MIX_AIM.push([mx + 'Shoulder', mx + 'Arm', `Bip01_${rb}_UpperArm`], [mx + 'Arm', mx + 'ForeArm', `Bip01_${rb}_Forearm`],
+    [mx + 'ForeArm', mx + 'Hand', `Bip01_${rb}_Hand`], [mx + 'UpLeg', mx + 'Leg', `Bip01_${rb}_Calf`], [mx + 'Leg', mx + 'Foot', `Bip01_${rb}_Foot`]);
+}
+
+// Cleanup options (per clip, from the movement audit), all optional:
+//   ground: 'feet'   stand on the feet (lowest heel/toe on the floor) instead of the lowest body point;
+//                    hands that would then go through the floor are lifted with arm IK
+//   unlockKnees      re-solve each leg to its own ankle position: removes knees bent backwards, keeps a soft bend
+//   relaxHead: 0..1  ease the neck/head back toward the line of the spine (undo craning)
+//   hinge: degrees   fold deeper at the hips (pelvis tips forward, feet stay put)
+function makeRetarget(rig, shared, fix = {}) {
+  // each figure animates its own copy; the cached original stays in its rest pose
+  const src = cloneSkinned(shared); src.animations = shared.animations; src.updateMatrixWorld(true);
+  const sb = {};
+  src.traverse(o => { if (o.isBone) sb[o.name.replace(/^mixamorig:?/, '')] = o; });
+  const clip = src.animations[0];
+  const mixer = new THREE.AnimationMixer(src);
+  rig.reset();
+  const neck0 = rig.bones.Bip01_Neck.quaternion.clone(), head0 = rig.bones.Bip01_Head.quaternion.clone();
+  src.updateMatrixWorld(true);
+  const pairs = [];
+  const C = {};
+  // video-derived skeletons (SMPL) have a different rest foot angle: aim the foot at the toes too
+  const aims = shared.userData.footAim
+    ? [...MIX_AIM, ['LeftFoot', 'LeftToeBase', 'Bip01_L_Toe0'], ['RightFoot', 'RightToeBase', 'Bip01_R_Toe0']] : MIX_AIM;
+  for (const [s, sc, tc] of aims) {
+    const tb = rig.bones[MIX_MAP[s]];
+    if (!sb[s] || !tb) continue;
+    const ds = V().subVectors(wpos(sb[sc]), wpos(sb[s])).normalize();
+    const dt = V().subVectors(wpos(rig.bones[tc]), wpos(tb)).normalize();
+    C[s] = new THREE.Quaternion().setFromUnitVectors(dt, ds);
+  }
+  for (const s in MIX_MAP) {
+    const tb = rig.bones[MIX_MAP[s]];
+    if (!sb[s] || !tb) continue;
+    const side = /^(Left|Right)/.exec(s)?.[1];
+    const corr = C[s] || (side && /Hand/.test(s) ? C[side + 'ForeArm'] : null) || new THREE.Quaternion();
+    pairs.push({ s: sb[s], t: tb, srcInv: wquat(sb[s]).invert(), tgt: corr.clone().multiply(wquat(tb)) });
+  }
+  // parents before children
+  const depth = o => { let d = 0; while (o.parent) { d++; o = o.parent; } return d; };
+  pairs.sort((a, b) => depth(a.t) - depth(b.t));
+  const k = rig.pelvis0.y / wpos(sb.Hips).y;
+  mixer.clipAction(clip).play();
+  const dur = clip.duration * 1000;
+  const q = new THREE.Quaternion(), p = V();
+  const raw = ms => {
+    mixer.setTime(((ms % dur) + dur) % dur / 1000);
+    src.updateMatrixWorld(true);
+    rig.root.position.set(0, 0, 0);
+    for (const pr of pairs) setWorldQ(pr.t, q.multiplyQuaternions(wquat(pr.s), pr.srcInv).multiply(pr.tgt));
+    rig.model.updateMatrixWorld(true);
+    const want = wpos(sb.Hips).multiplyScalar(k);
+    rig.root.position.copy(want.sub(wpos(rig.bones.Bip01_Pelvis, p)));
+    rig.model.updateMatrixWorld(true);
+    cleanup();
+  };
+  const cleanup = () => {
+    const b = rig.bones;
+    if (fix.hinge || fix.unlockKnees) {
+      rig.latW = V().subVectors(wpos(b.Bip01_L_Thigh), wpos(b.Bip01_R_Thigh)).normalize();
+      const ank = [0, 1, 2].map(s => s && wpos(b[bn('Foot', s)])), fq = [0, 1, 2].map(s => s && wquat(b[bn('Foot', s)]));
+      if (fix.hinge) {
+        const hipC = V().addVectors(wpos(b.Bip01_L_Thigh), wpos(b.Bip01_R_Thigh)).multiplyScalar(0.5);
+        const qh = new THREE.Quaternion().setFromAxisAngle(rig.latW, fix.hinge * DEG);
+        setWorldQ(b.Bip01_Pelvis, qh.multiply(wquat(b.Bip01_Pelvis)));
+        rig.model.updateMatrixWorld(true);
+        const hipN = V().addVectors(wpos(b.Bip01_L_Thigh), wpos(b.Bip01_R_Thigh)).multiplyScalar(0.5);
+        rig.root.position.add(hipC.sub(hipN));
+        rig.model.updateMatrixWorld(true);
+      }
+      for (const s of [1, 2]) rig.solveIK('foot' + s, null, null, 0, 'side', fq, ank[s]);
+    }
+    if (fix.relaxHead) {
+      b.Bip01_Neck.quaternion.slerp(neck0, fix.relaxHead);
+      b.Bip01_Head.quaternion.slerp(head0, fix.relaxHead);
+    }
+    rig.model.updateMatrixWorld(true);
+  };
+  const liftHands = () => {
+    rig.hinge ||= {};
+    for (const s of [1, 2]) {
+      let lowY = rig.palm(s).y;
+      for (let f = 0; f < 5; f++) { const tip = rig.bones[bn(`Finger${f}2`, s)]; if (tip) lowY = Math.min(lowY, wpos(tip).y - 0.012); }
+      if (lowY >= 0.005) continue;
+      const hand = rig.bones[bn('Hand', s)], hq = wquat(hand);
+      rig.solveIK('hand' + s, null, null, 0, 'side', {}, wpos(hand).add(V(0, 0.005 - lowY, 0)));
+      setWorldQ(hand, hq);
+    }
+    rig.model.updateMatrixWorld(true);
+  };
+  // floor offset per frame: lowest skinned vertex on the floor whenever the source is touching it
+  const N = 96, off = new Array(N).fill(null), v = V(), feet = { 1: [], 2: [] };
+  const lowSrc = () => Math.min(...['Hips', 'LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase', 'LeftHand', 'RightHand', 'Head', 'Spine2']
+    .filter(n => sb[n]).map(n => wpos(sb[n]).y));
+  for (let i = 0; i < N; i++) {
+    raw((i / N) * dur);
+    if (lowSrc() > 0.2) continue; // airborne in the source
+    let lo = Infinity;
+    if (fix.ground === 'feet') for (const k of ['heel1', 'heel2', 'toe1', 'toe2']) lo = Math.min(lo, rig.point(k).y);
+    else for (const [vi] of rig.samples) { rig.mesh.getVertexPosition(vi, v); rig.mesh.localToWorld(v); lo = Math.min(lo, v.y); }
+    off[i] = -lo;
+  }
+  // fill airborne gaps by interpolating between contact frames, then smooth lightly
+  const known = off.map((o, i) => (o == null ? -1 : i)).filter(i => i >= 0);
+  if (!known.length) off.fill(0);
+  else for (let i = 0; i < N; i++) if (off[i] == null) {
+    let a = known.filter(j => j < i).pop(), b = known.find(j => j > i);
+    if (a == null) a = known[known.length - 1] - N; if (b == null) b = known[0] + N;
+    const oa = off[(a + N) % N], ob = off[b % N];
+    off[i] = oa + (ob - oa) * ((i - a) / (b - a));
+  }
+  const sm = off.map((_, i) => (off[(i - 1 + N) % N] + 2 * off[i] + off[(i + 1) % N]) / 4);
+  // foot locking: while a foot is on (or within 6 cm of) the floor it is held at the average spot of that
+  // contact and pressed flat onto the floor; leg IK keeps the knee natural
+  const lock = { 1: [], 2: [] };
+  if (fix.lockFeet) for (let i = 0; i < N; i++) {
+    raw((i / N) * dur);
+    for (const s of [1, 2]) feet[s][i] = { a: wpos(rig.bones[bn('Foot', s)]), low: Math.min(rig.point('heel' + s).y, rig.point('toe' + s).y) };
+  }
+  if (fix.lockFeet) for (const s of [1, 2]) {
+    const down = feet[s].map((f, i) => f.low + sm[i] < 0.06);
+    if (down.every(Boolean)) { const m = V(); feet[s].forEach(f => m.add(f.a)); m.divideScalar(N); lock[s] = feet[s].map(() => m); continue; }
+    let i = 0;
+    while (i < N) {
+      if (!down[i]) { lock[s][i++] = null; continue; }
+      let j = i; const m = V(); while (j < N && down[j]) m.add(feet[s][j++].a);
+      m.divideScalar(j - i); for (let k = i; k < j; k++) lock[s][k] = m;
+      i = j;
+    }
+  }
+  // a locked foot that can't reach the floor (leg already straight): lower the whole body by one fixed amount
+  // (soft knees), measured once below; a per-frame drop would make the planted feet slide
+  let drop = 0;
+  const lockFeet = (i, u) => {
+    if (drop) { rig.root.position.y -= drop; rig.model.updateMatrixWorld(true); }
+    plantFeet(i);
+  };
+  const gapNow = i => { let g = 0; for (const s of [1, 2]) if (lock[s][i]) g = Math.max(g, Math.min(rig.point('heel' + s).y, rig.point('toe' + s).y)); return g; };
+  const plantFeet = i => {
+    rig.latW = V().subVectors(wpos(rig.bones.Bip01_L_Thigh), wpos(rig.bones.Bip01_R_Thigh)).normalize();
+    for (const s of [1, 2]) {
+      const m = lock[s][i];
+      if (!m) continue;
+      const foot = rig.bones[bn('Foot', s)], fq = { [s]: wquat(foot) };
+      const low = Math.min(rig.point('heel' + s).y, rig.point('toe' + s).y);
+      const tgt = wpos(foot), w = 1;
+      tgt.x += (m.x - tgt.x) * w; tgt.z += (m.z - tgt.z) * w; tgt.y -= low * w;
+      rig.solveIK('foot' + s, null, null, 0, 'side', fq, tgt);
+      rig.model.updateMatrixWorld(true);
+      // flatten: pitch the foot about the ankle until heel and toe are level, then settle it on the floor.
+      // (_flattenTest uses the wrong sign on purpose: a known-bad case for testing the audit)
+      const sign = fix._flattenTest ? -1 : 1;
+      for (let k = 0; k < 3; k++) {
+        const h = rig.point('heel' + s), t = rig.point('toe' + s), d = h.y - t.y;
+        if (Math.abs(d) < 0.004) break;
+        const axis = V().subVectors(t, h).cross(V(0, 1, 0)).normalize();
+        setWorldQ(foot, new THREE.Quaternion().setFromAxisAngle(axis, sign * Math.asin(THREE.MathUtils.clamp(d / h.distanceTo(t), -1, 1))).multiply(wquat(foot)));
+        rig.model.updateMatrixWorld(true);
+        if (fix._flattenTest) break;
+      }
+      const low2 = Math.min(rig.point('heel' + s).y, rig.point('toe' + s).y);
+      if (Math.abs(low2) > 0.003) {
+        const fq2 = { [s]: wquat(foot) };
+        rig.solveIK('foot' + s, null, null, 0, 'side', fq2, wpos(foot).add(V(0, -low2, 0)));
+        rig.model.updateMatrixWorld(true);
+      }
+    }
+  };
+  const pose = ms => {
+    raw(ms);
+    const x = ((((ms % dur) + dur) % dur) / dur) * N, i = Math.floor(x) % N, u = x - Math.floor(x);
+    rig.root.position.y += sm[i] + (sm[(i + 1) % N] - sm[i]) * u;
+    rig.model.updateMatrixWorld(true);
+    if (fix.lockFeet) lockFeet(i, u);
+    if (fix.ground === 'feet') liftHands();
+  };
+  if (fix.lockFeet) {
+    let g = 0;
+    for (let i = 0; i < N; i++) { pose((i / N) * dur); g = Math.max(g, gapNow(i)); }
+    drop = Math.min(g * 0.5, 0.04); // half: the other leg would bend too far for the rest
+  }
+  return { pose, dur };
+}
+
 const active = new Set();
 let raf = 0, last = 0;
 function tick(now) {
@@ -955,9 +1238,23 @@ export function createFigure3D(container, exId, opts = {}) {
 
     const rig = new Rig(asset);
     scene.add(rig.root);
+    // style 'anatomy': the sculpted muscle figure (js/anim3d/anatomy.js) on the same skeleton; the realistic mesh
+    // stays only as an invisible shadow caster
+    const anat = opts.style === 'anatomy' ? (await import('./anatomy.js')).createAnatomy(rig, rig.U) : null;
+    if (anat) {
+      scene.add(anat.mesh);
+      rig.model.traverse(o => {
+        if (!o.isMesh) return;
+        const hide = m => Object.assign(m.clone(), { colorWrite: false, depthWrite: false });
+        o.material = Array.isArray(o.material) ? o.material.map(hide) : hide(o.material);
+      });
+    }
     rig.setMuscles(opts.primary || spec.testPrimary || [], opts.secondary || spec.testSecondary || []);
     rig.U.uShow.value = f.show ? 1 : 0;
-    const { ups, grips, gripType } = buildProps(C, rig, scene);
+    const mocapUrl = opts.mocap || null;
+    const mo = mocapUrl ? makeRetarget(rig, await loadClip(mocapUrl), opts.mocapFix || {}) : null;
+    if (f.dead) return;
+    const { ups, grips, gripType } = mo ? { ups: [], grips: {}, gripType: {} } : buildProps(C, rig, scene);
     if (GRIP[exId]) { for (const s of [1, 2]) if (grips[s] || gripType[s]) gripType[s] = GRIP[exId]; }
     const popts = { grips, gripType };
 
@@ -965,8 +1262,8 @@ export function createFigure3D(container, exId, opts = {}) {
     const box = new THREE.Box3();
     const N = 24;
     for (let i = 0; i < N; i++) {
-      const S = sampleSpec(spec, (i / N) * C.cycle);
-      rig.pose(S, popts);
+      if (mo) mo.pose((i / N) * mo.dur);
+      else rig.pose(sampleSpec(spec, (i / N) * C.cycle), popts);
       rig.model.updateMatrixWorld(true);
       for (const k of ['Bip01_Head', 'Bip01_Pelvis', 'Bip01_Spine2']) box.expandByPoint(wpos(rig.bones[k]));
       for (const s of [1, 2]) for (const n of ['Hand', 'Foot', 'Toe0', 'Calf', 'Forearm', 'UpperArm']) box.expandByPoint(wpos(rig.bones[bn(n, s)]));
@@ -1029,15 +1326,17 @@ export function createFigure3D(container, exId, opts = {}) {
     if (ro) ro.observe(el);
 
     f.render = () => {
-      const S = sampleSpec(spec, f.t);
-      rig.pose(S, popts);
+      if (mo) mo.pose(f.t);
+      else rig.pose(sampleSpec(spec, f.t), popts);
       for (const u of ups) u(f.t);
       rig.U.uPulse.value = 0.3 + 0.16 * Math.sin(f.t / 1800 * Math.PI * 2);
+      if (anat) anat.update(cam, { key, rim, fill });
       renderer.render(scene, cam);
     };
-    Object.assign(f, { C, rig, renderer, scene, cam, ro, pm, fit, camDir });
+    f.setYaw = d => { yaw = d * DEG; fit(); };
+    Object.assign(f, { C: mo ? { ...C, cycle: mo.dur, posterT: 0 } : C, rig, renderer, scene, cam, ro, pm, fit, camDir });
     f.ok = true;
-    if (opts.autoplay === false) f.t = C.posterT;
+    if (opts.autoplay === false) f.t = f.C.posterT;
     f.render();
     sync(f);
   })();

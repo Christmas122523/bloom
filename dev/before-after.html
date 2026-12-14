@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bloom · audit before / after</title>
+<link rel="stylesheet" href="../css/tokens.css">
+<style>
+  body { margin: 0; padding: 14px; background: var(--bg, #111116); color: var(--text, #eee); font: 14px/1.4 system-ui, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 2px; }
+  .sub { color: var(--text-3, #999); margin: 0 0 12px; font-size: 13px; max-width: 900px; }
+  .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+  button, select { background: var(--surface-2, #23232c); color: inherit; border: 1px solid var(--line, #333); border-radius: 10px; padding: 7px 10px; font: inherit; }
+  h2 { font-size: 16px; margin: 18px 0 2px; }
+  .why { color: var(--text-3, #999); font-size: 13px; margin: 0 0 8px; max-width: 900px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .row.three { grid-template-columns: 0.8fr 1fr 1fr; }
+  .card { background: radial-gradient(120% 90% at 50% 20%, #26232f 0%, #17161c 70%); border-radius: 18px; overflow: hidden; position: relative; height: 360px; }
+  .lbl { position: absolute; left: 12px; top: 10px; font-size: 12px; color: var(--text-2, #ccc); z-index: 2; }
+  .v { position: absolute; right: 10px; top: 8px; z-index: 2; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; }
+  .v.fail { background: #5a1f2a; color: #ffb3c1; } .v.fix { background: #574515; color: #ffe08a; } .v.pass { background: #1d4a32; color: #9ff0c3; }
+  ul { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--text-2, #ccc); }
+  li.bad { color: #ffb3c1; } li.ok { color: #9ff0c3; }
+  .col { display: flex; flex-direction: column; }
+  @media (max-width: 760px) { .row, .row.three { grid-template-columns: 1fr; } .card { height: 320px; } }
+</style>
+</head>
+<body>
+<h1>Movement audit — before and after</h1>
+<p class="sub">Each "before" is what the audit flagged. Each "after" is the result of fixing exactly what it flagged, then re-auditing.
+  Lists show every failed check (red), or that all checks passed (green). Audit run "ba", 2026-12-13.</p>
+<div class="bar"><button id="pp">Pause</button>
+  <select id="spd"><option value="0.5">0.5×</option><option value="1" selected>1×</option></select>
+  <label><input type="checkbox" id="mus" checked> muscles</label></div>
+<div id="rows"></div>
+<script type="module">
+import { createFigure3D } from '../js/anim3d/figure3d.js';
+import { MOCAP_FIX } from './movement-cards.js';
+import './before-specs.js';
+
+const results = await fetch('./audit/out/mv-ba.json').then(r => r.json()).then(d => d.results || d).catch(() => []);
+const byItem = Object.fromEntries(results.map(r => [r.item, r]));
+const fmt = v => (v == null ? '' : Math.abs(v) < 3 ? (v * 100).toFixed(0) + ' cm' : v.toFixed(0) + '°');
+const side = s => (s === 1 ? ' (right)' : s === 2 ? ' (left)' : '');
+function verdict(item) {
+  const r = byItem[item];
+  if (!r) return { badge: '', list: '<ul><li>no audit result</li></ul>' };
+  const bad = [...r.checks.filter(c => !c.ok).map(c => `${c.why}${side(c.side)} — measured ${fmt(c.value)}`), ...r.generic.map(g => g.what)];
+  return {
+    badge: `<span class="v ${r.verdict}">${r.verdict.toUpperCase()}</span>`,
+    list: `<ul>${bad.length ? bad.map(b => `<li class="bad">✗ ${b}</li>`).join('') : `<li class="ok">✓ all ${r.checks.length} shape checks and every naturalness check pass</li>`}</ul>`,
+  };
+}
+
+const ROWS = [
+  { title: 'Forward fold', why: 'Source: free stock video → motion capture. The motion was usable but retargeted badly, so the fix is a cleanup pass on her model: stand on the feet and lock them flat, relax the craned head, let the knees soften instead of locking back, fold a little deeper at the hips, keep the fingertips off the floor.',
+    video: 'forward-fold', id: 'hamstring-stretch',
+    before: { item: 'hamstring-stretch.v-forward-fold', label: 'Before — straight from the video', opts: { mocap: './mocap/video/forward-fold.json' } },
+    after: { item: 'hamstring-stretch.v-forward-fold.fx', label: 'After — cleaned', opts: { mocap: './mocap/video/forward-fold.json', mocapFix: MOCAP_FIX['forward-fold'] } } },
+  { title: 'Glute bridge', why: 'The video version failed outright (hips rise only 3 cm), so it is not usable. Per the procedure, a FAIL means find another source. The hand-made version was a FIX, so it was repaired: hips now rest on the floor between reps (they hovered 7.5 cm up), and the top stops at a straight shoulder–hip–knee line (it arched 34° past it).',
+    video: 'glute-bridge', id: 'glute-bridges',
+    before: { item: 'glute-bridges-before', exId: 'glute-bridges-before', label: 'Before — hand-made keyframes', opts: {} },
+    after: { item: 'glute-bridges', label: 'After — repaired keyframes', opts: {} },
+    extra: { item: 'glute-bridges.v-glute-bridge', label: 'Video version (rejected)' } },
+];
+
+const figs = [];
+const rows = document.getElementById('rows');
+for (const t of ROWS) {
+  const b = verdict(t.before.item), a = verdict(t.after.item);
+  const ex = t.extra ? verdict(t.extra.item) : null;
+  rows.insertAdjacentHTML('beforeend', `<h2>${t.title}</h2><p class="why">${t.why}</p><div class="row three">
+    <div class="col"><div class="card"><span class="lbl">Source video</span><video src="./mocap/video/${t.video}.mp4" muted loop autoplay playsinline style="width:100%;height:100%;object-fit:contain"></video></div>
+      ${ex ? `<ul><li>${t.extra.label}: <b>${byItem[t.extra.item]?.verdict.toUpperCase() || ''}</b></li></ul>${ex.list}` : ''}</div>
+    <div class="col"><div class="card"><span class="lbl">${t.before.label}</span>${b.badge}<div class="f-b" style="height:100%"></div></div>${b.list}</div>
+    <div class="col"><div class="card"><span class="lbl"><b style="color:#ff8fb1">${t.after.label}</b></span>${a.badge}<div class="f-a" style="height:100%"></div></div>${a.list}</div></div>`);
+  const r = rows.lastElementChild;
+  figs.push(createFigure3D(r.querySelector('.f-b'), t.before.exId || t.id, t.before.opts));
+  figs.push(createFigure3D(r.querySelector('.f-a'), t.id, t.after.opts));
+}
+window.__figs = figs;
+Promise.all(figs.map(f => f.ready)).then(() => { window.__ready = true; });
+let playing = true;
+document.getElementById('pp').onclick = e => { playing = !playing; figs.forEach(f => playing ? f.play() : f.pause()); e.target.textContent = playing ? 'Pause' : 'Play'; };
+document.getElementById('spd').onchange = e => figs.forEach(f => f.setSpeed(+e.target.value));
+document.getElementById('mus').onchange = e => figs.forEach(f => f.setShowMuscles(e.target.checked));
+</script>
+</body>
+</html>

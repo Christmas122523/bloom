@@ -588,12 +588,14 @@ export const WARM = {
 
   // posterior tilt first, hips up + squeeze, lower upper back first and pelvis last
   'glute-bridges': {
-    view: 'side', pin: ['shoulder1', 0, -14], ik: { foot1: [95, -4], foot2: [92, -4] }, props: [{ type: 'mat', x: -40, w: 160 }], poster: 2,
+    // movement audit 2026-12-13: hips now rest on the floor between reps (were 7.5 cm up) and the top stops at a
+    // straight shoulder-hip-knee line (was arched 12 cm past it); feet a little further out so knees stay ~75–90°
+    view: 'side', pin: ['shoulder1', 0, -14], ik: { foot1: [99, -4], foot2: [96, -4] }, props: [{ type: 'mat', x: -40, w: 160 }], poster: 2,
     frames: [
-      { t: 700, ease: 'out', hold: 300, p: P(POSES.supine, BRIDGE_ARMS) },
-      { t: 250, p: P(POSES.supine, BRIDGE_ARMS, { tor: -86, bend: 1.5 }) },
-      { t: 900, ease: 'out', hold: 700, p: P(POSES.supine, BRIDGE_ARMS, { tor: -62, bend: 0.3, hd: 24 }) },
-      { t: 900, p: P(POSES.supine, BRIDGE_ARMS, { tor: -76, bend: 3, hd: 12 }) },
+      { t: 700, ease: 'out', hold: 300, p: P(POSES.supine, BRIDGE_ARMS, { tor: -100 }) },
+      { t: 250, p: P(POSES.supine, BRIDGE_ARMS, { tor: -96, bend: 1.5 }) },
+      { t: 900, ease: 'out', hold: 700, p: P(POSES.supine, BRIDGE_ARMS, { tor: -78, bend: 0.3, hd: 20 }) },
+      { t: 900, p: P(POSES.supine, BRIDGE_ARMS, { tor: -89, bend: 3, hd: 10 }) },
     ],
   },
 
