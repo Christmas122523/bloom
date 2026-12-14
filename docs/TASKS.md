@@ -8,12 +8,13 @@ Keep entries short; details go in commits and docs.
 | Lane | Task | Status |
 |---|---|---|
 | visual (Astra) | Review prebuilt Rocketbox studio style on pull-ups only. Decide if a dedicated athletic mesh is needed for greater definition and shorts before expanding. | in review |
-| logic (Opus) | Written coaching specs starting with forward fold. Astra implements checks and motion fixes. | open |
+| logic (Opus) | Written exercise specs in `docs/specs/` (format in its README). **Done:** hamstring-stretch (seated; standing fold as reference), glute-bridges, pull-ups. Next: the rest of the 89, most-used first, and check the app text against each. | in progress |
 
 ## Next
 
 - visual: apply the written-spec audit to the glute bridge, then all 89 exercises (cards first, then run).
 - visual: add a pull-up movement card and verify performance on iPhone.
+- visual: turn `docs/specs/*.md` targets into audit cards. Specs mark metrics the audit lacks as **NEW** (elbow, symmetry, chinOverBar, sway, muscle-length estimates, etc.) with how to measure each.
 - both: decide per exercise whether motion comes from keyframes, Mixamo or video (the audit decides).
 
 ## Requests between lanes
@@ -40,6 +41,8 @@ _(Write here when you need the other lane to change one of its files.)_
   The written fold spec will give target numbers.
 
 ## Done
+
+- 2026-12-14 · logic · Specs for hamstring-stretch, glute-bridges, pull-ups. Glute bridge cue changed to "Lower with control until your hips just touch" (the old one described a different drill). Note: the app's hamstring stretch is *seated*; the standing-fold clip/card doesn't match it (see the spec).
 
 - 2026-12-13 · visual · `d773a72` prebuilt pull-up preview with red activation, wider grip and Compare.
   PASS 0 on general pull-up checks, corrected fold and bridge. Chrome 390 x 844 checked.

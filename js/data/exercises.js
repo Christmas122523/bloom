@@ -314,7 +314,7 @@ export const EXERCISES = [
     dose: { warmup: { secs: 40 }, strength: { sets: [3, 3], reps: [12, 20], rest: 45 }, hiit: { reps: 20, secs: 40 } }, tempo: 2.5,
     tags: ['glutes', 'hinge', 'floor', 'slow-burn', 'bodyweight'],
     summary: 'Lift your hips from the floor to switch on your glutes.',
-    cues: ['Feet flat and hip-width, heels near your fingertips', 'Press through your heels and lift your hips', 'Squeeze your glutes hard for one beat', 'Lower slowly, one vertebra at a time'],
+    cues: ['Feet flat and hip-width, heels near your fingertips', 'Press through your heels and lift your hips', 'Squeeze your glutes hard for one beat', 'Lower with control until your hips just touch'],
     mistakes: ['Arching your lower back → tuck ribs, lift with glutes', 'Feeling it in hamstrings → bring heels closer to hips'],
     benefits: 'Bridges teach your glutes to drive hip extension instead of letting your lower back take over — a key skill for deadlifts, squats and everyday comfort.',
     harder: 'hip-thrust',
