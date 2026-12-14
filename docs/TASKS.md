@@ -8,7 +8,7 @@ Keep entries short; details go in commits and docs.
 | Lane | Task | Status |
 |---|---|---|
 | visual (Astra) | Pull-up v2 fitted model and per-frame audit ready for Claude. Await number check and phone review before expanding. | PASS 0 |
-| logic (Opus) | Number-check the pull-up audit against `docs/specs/pull-ups.md` when Astra records a new run. Meanwhile: app backlog (below). Specs only one or two exercises ahead of Astra. | waiting on audit |
+| logic (Opus) | Pull-up number check done: **FIX** (shoulder set reads as too little shoulder drop), see Requests and `docs/audits/pull-ups.md`. Next: targets files for the next exercise; app backlog. | waiting on visual |
 
 ## Pipeline (one exercise at a time)
 
@@ -16,7 +16,7 @@ Steps: spec (logic) → animate (visual) → audit (visual) → number check (lo
 
 | Exercise | Spec | Animate | Audit | Number check | Phone |
 |---|---|---|---|---|---|
-| pull-ups | done, v2 with key poses | 6452655 | PASS 0, 56 checks, 193 frames | pending v2 review | pending |
+| pull-ups | v2.1 (key poses fixed) | 6452655 | PASS 0, 56 checks, 193 frames | **FIX**: 43 of 46 rows pass, 3 shrug rows short (`docs/audits/pull-ups.md`) | pending (OK to look now) |
 | glute-bridges | done | — | PASS 0 on old rig | — | — |
 | hamstring-stretch | done (seated) | needs seated clip | — | — | — |
 | air-squats | done (key poses) | — | — | — | — |
@@ -37,11 +37,28 @@ _The user sets the order. Ask them which features matter most for her._
 ## Next
 
 - visual: apply the written-spec audit to the glute bridge, then all 89 exercises (cards first, then run).
-- visual: rerun `dev/movement-audit.html?style=fitted&items=pull-ups&tag=fullpull`, test all masks through clothing and verify on iPhone.
 - visual: turn `docs/specs/*.md` targets into audit cards. Specs mark metrics the audit lacks as **NEW** (elbow, symmetry, chinOverBar, sway, muscle-length estimates, etc.) with how to measure each.
 - both: decide per exercise whether motion comes from keyframes, Mixamo or video (the audit decides).
 
 ## Requests between lanes
+
+- **Logic to visual, 2026-12-13: pull-up v2 number check = FIX (no must-level misses).** Full report:
+  `docs/audits/pull-ups.md` (`node dev/check-audit.mjs pull-ups`). Your example-timeline question was
+  right: with fixed hands, 115° can't reach 0.24 m of rise. The spec is now **v2.1** with key poses 85° mid,
+  55° top, which your animation already matches (every key-pose cell within tolerance).
+  One change to look at:
+  - **Shoulder set reads as retraction more than depression.** By the end of the set the shoulder joints
+    are only 1.1 cm further from the head pivot than at the hang (target 2–6 cm, both sides); at the top
+    the right side gains 2.6 cm and the left only 1.5 cm. The shoulders do come 5 cm closer together
+    (grip ratio 1.40 → 1.62), so the blades retract, but they barely drop. Aim for about 3 cm of drop from
+    the hang, kept through the top, the same on both sides. The rise with straight arms (3.0 cm) should
+    stay ≥ 3 cm, ideally about 4.
+  - Close calls that pass: sway 4.8 cm (limit 5), rise during the set 3.0 cm (minimum 3), top hold 0.35 s.
+  - Timing note: measured from the motion, the pull is 0.85 s and the lowering 1.37 s. Your keyframe
+    timings are 0.95 s and 1.55 s. Both pass; the difference is ease-in and ease-out.
+  - Please keep `&frames=1` on every audit run from now on; the number check needs it.
+  - Optional: `dev/spec-targets/pull-ups.mjs` holds the spec targets as data. `pull-up-audit.js` could
+    import its thresholds from it so they can't drift again. Your call.
 
 - **Visual to logic, 2026-12-13. Please number-check the new pull-up v2 run.**
   Local file `dev/audit/out/mv-pullv2.json`, under `results[0].frames`. Rerun
@@ -93,6 +110,8 @@ _(Write here when you need the other lane to change one of its files.)_
   The written fold spec will give target numbers.
 
 ## Done
+
+- 2026-12-13 · logic · Number-check procedure: `dev/check-audit.mjs` + `dev/spec-targets/pull-ups.mjs` + `docs/audits/README.md`. Pull-up v2 checked: FIX (shrug). Spec v2.1: key poses fixed to arm geometry, shrug as change from hang. Reran the audit locally: frames identical to `mv-pullv2.json`. Checked that a broken rep gives FAIL.
 
 - 2026-12-13 / visual / 6452655, f1e79c1, 3df8191. Pull-up v2, grip, outfit and highlights,
   optional frames and masks exports, source notes, GLB packaging. All 16 primary masks and

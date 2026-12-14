@@ -1,5 +1,7 @@
 # Pull-Ups (`pull-ups`)
 
+_Spec v2.1 (2026-12-13): key poses corrected to the fixed-hand arm geometry; shrug measured as a change from the hang. Machine-readable targets: `dev/spec-targets/pull-ups.mjs`._
+
 ## At a glance
 
 She hangs from a bar with an overhand grip a little wider than her shoulders. She first sets her shoulder
@@ -33,7 +35,7 @@ back to a full hang with control.
    head tips back only a little to pass it.
 3. **Top (about 0.25 s):** chin above the bar, elbows by the ribs, shoulders down (not shrugged).
 4. **Lower (1.5–1.7 s, slow):** controlled all the way to straight arms. The shoulder blades release last.
-5. **Hang (about 0.3 s):** then the next rep.
+5. **Release (about 0.2 s):** the shoulder blades let go into the dead hang, then the next rep's set begins.
 
 The legs stay still throughout. No swinging, kicking or cycling.
 
@@ -52,18 +54,26 @@ The legs stay still throughout. No swinging, kicking or cycling.
 
 `armElev` = angle between the upper arm and the torso's downward axis (0 = by the side, 180 = straight
 overhead). `rise` = how far the shoulder joints are above their dead-hang height. `chin` = chin height
-relative to the bar top (negative = below). `shrug` = shoulder joint distance below the ear line.
+relative to the bar top (negative = below). `shrug` = how much further the shoulder joints sit below the
+ear line than at the dead hang (the ear proxy differs between models, so the change is what counts).
 
-| t (s) | Moment | **NEW** `elbow` | **NEW** `armElev` | rise | chin | **NEW** `shrug` | `trunk` (lean back) | `hip` |
+| t (s) | Moment | `elbow` | `armElev` | rise | chin | `shrug` | `trunk` (lean back) | `hip` |
 |---|---|---|---|---|---|---|---|---|
-| 0.00 | dead hang | 172 | 170 | 0.00 | −0.42 | 2 cm (shoulders up by the ears) | 3 | 170 |
-| 0.25 | shoulder set done | 168 | 165 | 0.05 | −0.37 | 6 cm | 4 | 170 |
-| 0.70 | mid pull | 115 | 105 | 0.24 | −0.18 | 6 cm | 8 | 170 |
-| 1.20 | top | 65 | 40 | 0.46 | +0.04 | 5 cm | 12 | 168 |
-| 1.45 | top ends | 65 | 40 | 0.46 | +0.04 | 5 cm | 12 | 168 |
-| 2.30 | mid lower | 115 | 105 | 0.24 | −0.18 | 6 cm | 8 | 170 |
-| 3.00 | arms straight | 168 | 165 | 0.05 | −0.37 | 6 cm | 4 | 170 |
-| 3.20 | shoulders released (dead hang) → loop | 172 | 170 | 0.00 | −0.42 | 2 cm | 3 | 170 |
+| 0.00 | dead hang | 172 | 170 | 0.00 | −0.42 | 0 (shoulders up by the ears) | 3 | 170 |
+| 0.25 | shoulder set done | 168 | 157 | 0.04 | −0.38 | +3 cm | 4 | 170 |
+| 0.70 | mid pull | 85 | 105 | 0.23 | −0.20 | +3 cm | 8 | 170 |
+| 1.20 | top | 55 | 45 | 0.45 | +0.03 | +3 cm | 12 | 168 |
+| 1.45 | top ends | 55 | 45 | 0.45 | +0.03 | +3 cm | 12 | 168 |
+| 2.30 | mid lower | 85 | 105 | 0.23 | −0.20 | +3 cm | 8 | 170 |
+| 3.00 | arms straight | 168 | 157 | 0.04 | −0.38 | +3 cm | 4 | 170 |
+| 3.20 | shoulders released (dead hang) → loop | 172 | 170 | 0.00 | −0.42 | 0 | 3 | 170 |
+
+- **Why the elbows bend early (v2.1 fix):** the hands are fixed, so the elbow angle sets the shoulder-to-palm
+  distance. With this model's arm (about 0.54 m straight), shoulders 0.33 m under the bar need an elbow of
+  about 85°, and the top (shoulders 0.11 m under and behind the bar) about 50–55°. The v2 values (115° and
+  65°) could not reach those heights.
+- **Shoulder set:** the arm elevation drops by about 10° as the shoulder blades pull down, with the elbows
+  still straight.
 
 - **The shoulder set (0.00 → 0.25) is the only part where the body rises with straight arms.** The elbows
   must not start bending until it is done.
@@ -102,8 +112,8 @@ relative to the bar top (negative = below). `shrug` = shoulder joint distance be
 | **NEW** `elbow*` | top | 50–80° | should | elbows bent to the ribs |
 | **NEW** `armElevation*` | bottom → top | about 165° → 30–50° | should | arms sweep down to the sides |
 | **NEW** `scapSet` | start of each rep | shoulder joints rise 3–6 cm from the dead hang **while both elbows are still ≥ 165°** | should | shoulder blades first |
-| **NEW** `shrug*` | top | shoulder joint ≥ 4 cm below the ear line (not hunched) | should | shoulders down at the top |
-| **NEW** `gripWidth` | all | palm centres 1.35–1.65× the model's shoulder joint distance (must ≤ 1.9×) | should | the right grip; > 1.9× is a wide-grip pull-up |
+| **NEW** `shrug*` | set, top | shoulders 2–6 cm further from the ears than at the dead hang (by the end of the set and at the top) | should | shoulder blades pulled down, not hunched |
+| **NEW** `gripWidth` | all | palm centres 1.35–1.65× the model's shoulder joint distance (must ≤ 1.9×). The shoulder joints move closer when the blades retract, so the ratio rises during the rep; every frame must stay in range | should | the right grip; > 1.9× is a wide-grip pull-up |
 | `palm*` vs bar | all | palms stay on the bar (≤ 1 cm off, no sliding along it) | must | hands don't leave or slide |
 | `trunk` | top | 8–15° lean back (should ≤ 20) | should | chest to the bar, not a swing |
 | `hip*` | all | ≥ 160° (hollow); or stays within 10° of its start (bent-knee style) | should | legs still, no kick |
@@ -135,7 +145,7 @@ Both sides mirror each other (no half-cycle shift).
 | Half reps at the bottom | bottom `elbow` < 155° |
 | Half reps at the top | `chinOverBar` < 0 |
 | Kicking or swinging | `sway` > 5 cm, `hip` or `knee` changing > 10° |
-| Shrugging at the top | `shrug` < 4 cm |
+| Shrugging at the top | `shrug` change < 2 cm |
 | Chin-jutting | head tilt up > 15° or head forward > 4 cm at the top |
 | Dropping | lowering < 1.0 s |
 | Uneven pull | elbow difference > 8°, shoulder height difference > 2 cm |
