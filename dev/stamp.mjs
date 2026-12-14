@@ -20,7 +20,7 @@ const OUT = args.includes('--out') ? resolve(args[args.indexOf('--out') + 1] || 
 
 const SKIP_TOP = new Set(['dev', 'docs', '_site', 'node_modules']);
 const SKIP_FILES = new Set(['sw.js', 'package.json', 'package-lock.json', 'Thumbs.db', 'desktop.ini']);
-const EXT = /\.(html|css|m?js|json|webmanifest|png|jpe?g|webp|avif|gif|svg|ico|woff2?|ttf|otf|mp3|m4a|aac|wav|ogg|webm|mp4|txt|xml|fbx)$/i;
+const EXT = /\.(html|css|m?js|json|webmanifest|png|jpe?g|webp|avif|gif|svg|ico|woff2?|ttf|otf|mp3|m4a|aac|wav|ogg|webm|mp4|txt|xml|glb|fbx)$/i;
 
 function walk(dir, files = []) {
   for (const ent of readdirSync(dir, { withFileTypes: true })) {
