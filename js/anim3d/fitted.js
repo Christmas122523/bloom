@@ -48,32 +48,65 @@ function bindSurface(g, skeleton, name) {
   g.setAttribute('skinWeight', weights);
 }
 
-// Keep the fully articulated fingers of the existing grip rig.
-function hands(mesh) {
-  const g = mesh.geometry, v = new T.Vector3(), p = [], ids = [], w = [], normals = [];
-  const normalMatrix = new T.Matrix3().getNormalMatrix(mesh.matrixWorld);
-  for (let i = 0; i < g.attributes.position.count; i++) {
-    mesh.localToWorld(mesh.getVertexPosition(i, v));
-    if (Math.abs(v.x) < 0.43 || Math.abs(v.x) - 0.67 * v.y < -0.213) continue;
-    const start = 3 * Math.floor(i / 3);
-    for (let j = start; j < start + 3; j++) {
-      mesh.localToWorld(mesh.getVertexPosition(j, v));
-      p.push(v.x, v.y, v.z);
-      v.fromBufferAttribute(g.attributes.normal, j).applyNormalMatrix(normalMatrix);
-      normals.push(v.x, v.y, v.z);
-      for (let k = 0; k < 4; k++) {
-        ids.push(g.attributes.skinIndex.getComponent(j, k));
-        w.push(g.attributes.skinWeight.getComponent(j, k));
+// Closed overhand pose for the 32 mm pull-up bar. Build the palm and
+// individual curled digits in millimetres around the bar, then transform to
+// the hand's bind frame. The whole grip follows the animated wrist.
+function hands(rig, skeleton) {
+  const points = [], triangles = [], indices = [], weights = [];
+  for (const s of [1, 2]) {
+    const side = s === 1 ? -1 : 1;
+    const hand = rig.bones['Bip01_' + (side < 0 ? 'R' : 'L') + '_Hand'];
+    const wrist = hand.getWorldPosition(new T.Vector3());
+    const rotation = rig.handBindQ[s].clone().multiply(rig.barOrientation(s).invert());
+    const bone = skeleton.bones.indexOf(hand);
+    function surface(rows, columns, sample) {
+      const base = points.length / 3;
+      for (let j = 0; j <= rows; j++) {
+        for (let i = 0; i < columns; i++) {
+          const [x, y, z] = sample(j / rows, i * Math.PI * 2 / columns);
+          const p = new T.Vector3(side*x, y + 54.2, z + 15.9)
+            .multiplyScalar(.001).applyQuaternion(rotation).add(wrist);
+          points.push(...p.toArray());
+          indices.push(bone, 0, 0, 0);
+          weights.push(1, 0, 0, 0);
+          if (j) {
+            const a = base + j*columns + i, b = base + j*columns + (i+1)%columns;
+            triangles.push(a-columns, a, b, b, b-columns, a-columns);
+          }
+        }
       }
     }
-    i = start + 2;
+    const palm = new T.CatmullRomCurve3([
+      [-78,-15,23],[-52,-17,26],[-32,-24,33],[-12,-29,37],[6,-28,38],[15,-23,36],[21,-18,26],[23,-17,0]
+    ].map(p => new T.Vector3(...p)));
+    surface(25, 32, (t,a) => {
+      const { x:y, y:z, z:w } = palm.getPoint(t);
+      const thickness = T.MathUtils.lerp(20, 12, smooth(t, .12, .5)) * (1-smooth(t,.82,1));
+      return [w*Math.cos(a), y, z + thickness*Math.sin(a)];
+    });
+    for (let i = 0; i < 4; i++) {
+      surface(24, 12, (t,a) => {
+        const arc = -.98 + t * [3.43,3.66,3.51,3.12][i];
+        const r = [9.7,9.9,9.4,8.1][i] * (1-.18*t) * Math.sqrt(1-smooth(t,.91,1));
+        const radius = 25.2 + r*Math.cos(a);
+        return [[-27,-8.5,10,27][i]+r*Math.sin(a), radius*Math.cos(arc), radius*Math.sin(arc)];
+      });
+    }
+    // Opposed thumb curls from the inside of the wrist below the bar.
+    surface(20, 14, (t,a) => {
+      const arc = -.62 + t*1.91;
+      const r = (14-5*t) * Math.sqrt(1-smooth(t,.85,1));
+      const radius = 29 + 10*(1-t)**2 + r*Math.cos(a);
+      return [-20 - 24*Math.sin(t*2.2)+r*Math.sin(a), -radius*Math.cos(arc), radius*Math.sin(arc)];
+    });
   }
-  const hand = new T.BufferGeometry();
-  hand.setAttribute('position', new T.Float32BufferAttribute(p, 3));
-  hand.setAttribute('skinIndex', new T.Uint16BufferAttribute(ids, 4));
-  hand.setAttribute('skinWeight', new T.Float32BufferAttribute(w, 4));
-  hand.setAttribute('normal', new T.Float32BufferAttribute(normals, 3));
-  return hand;
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(points, 3));
+  g.setAttribute('skinIndex', new T.Uint16BufferAttribute(indices, 4));
+  g.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4));
+  g.setIndex(triangles);
+  g.computeVertexNormals();
+  return g;
 }
 
 export async function mountFitted(rig, scene, mask) {
@@ -97,19 +130,34 @@ export async function mountFitted(rig, scene, mask) {
     bindSurface(g, skeleton, o.name);
     if (o.name === 'Eyes') { o.material.alphaTest = 0.4; o.material.transparent = false; o.material.depthWrite = true; }
     const part = attach(g, o.material);
+    part.name = o.name;
+    if (o.name === 'Shorts') {
+      // Opaque clothing needs its own masks for muscles hidden underneath.
+      const p = g.attributes.position;
+      for (let k = 0; k < 4; k++) g.setAttribute('muscle'+k, new T.Float32BufferAttribute(new Float32Array(p.count*4),4));
+      for (let i = 0; i < p.count; i++) {
+        const x = Math.abs(p.getX(i)), y = p.getY(i), z = p.getZ(i);
+        const hip = smooth(x,.005,.055) * (1-smooth(x,.14,.185));
+        const band = smooth(y,.75,.86) * (1-smooth(y,.94,1.04));
+        g.attributes.muscle2.setZ(i, hip * band * (1-smooth(z,-.105,-.025)));
+        g.attributes.muscle3.setW(i, hip * band * smooth(z,.015,.065));
+      }
+      o.material.dispose();
+      part.material = studioSkin(rig, part, true, true);
+    }
     if (o.name === 'Athlete') {
       mask(part, rig.bones);
       o.material.dispose();
       part.material = studioSkin(rig, part, true);
     }
   });
-  attach(hands(rig.mesh), new T.MeshStandardMaterial({ color: 0x9399a0 }));
+  attach(hands(rig, skeleton), new T.MeshStandardMaterial({ side: T.DoubleSide, color: 0x9399a0 })).name = 'BarGrip';
   // Short training cuffs cover the join between the two rest meshes.
   for (const side of ['L', 'R']) {
     const wrist = rig.bones['Bip01_' + side + '_Hand'].getWorldPosition(new T.Vector3());
     const elbow = rig.bones['Bip01_' + side + '_Forearm'].getWorldPosition(new T.Vector3());
     const axis = wrist.clone().sub(elbow).normalize();
-    const cuff = new T.CylinderGeometry(0.032, 0.030, 0.049, 28);
+    const cuff = new T.CylinderGeometry(0.029, 0.030, 0.045, 28);
     cuff.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), axis));
     cuff.translate(...wrist.addScaledVector(axis, -0.014).toArray());
     bindSurface(cuff, skeleton, 'Cuff');

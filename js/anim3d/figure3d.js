@@ -368,7 +368,15 @@ class Rig {
     const tk = view === 'front' ? '|front' : '|side', ref = view === 'front' ? Z : X;
     const bez = (s) => { const a = J.pelvis, c = J.torC, n = J.neck; return [2 * (1 - s) * (c[0] - a[0]) + 2 * s * (n[0] - c[0]), 2 * (1 - s) * (c[1] - a[1]) + 2 * s * (n[1] - c[1])]; };
     const Ltor = Math.min(1, Math.abs(P0.L_tor ?? 1));
-    const tdir = s => this.dir(bez(s), 0, view, 1, 0, sg('L_tor'), Ltor);
+    // Reuse the authored phase interpolation in both directions. The 3D
+    // shoulder solve below is independent of the 2D athlete's arm length.
+    const phase = i => opts.fixedBar
+      ? THREE.MathUtils.clamp((J.pelvis[1] - C.frames[i].place.pin[2]) /
+          (C.frames[i+1].place.pin[2] - C.frames[i].place.pin[2]), 0, 1)
+      : 0;
+    const set = phase(0), lift = phase(1);
+    const lean = (4.5 - set - 8.6*lift) * DEG;
+    const tdir = s => opts.fixedBar ? V(0, Math.cos(lean), Math.sin(lean)) : this.dir(bez(s), 0, view, 1, 0, sg('L_tor'), Ltor);
     // torso + head
     this.aim('Bip01_Pelvis' + tk, tdir(0.02), ref);
     this.aim('Bip01_Spine' + tk, tdir(0.25), ref);
@@ -395,7 +403,7 @@ class Rig {
       names.forEach((n, i) => setWorldQ(b[n], new THREE.Quaternion().setFromAxisAngle(ax, P0.hy * DEG * fr[i]).multiply(qs[i])));
     }
     // breathing: a slow, small chest rise (about 4.2 s per breath) so holds never look frozen
-    const br = Math.sin(((S.t || 0) / 4200) * Math.PI * 2);
+    const br = Math.sin(((S.t || 0) / (opts.fixedBar ? C.cycle : 4200)) * Math.PI * 2);
     {
       const sp2 = b.Bip01_Spine2, q0 = wquat(sp2);
       const ax = this.latLocal.clone().applyQuaternion(wquat(b.Bip01_Pelvis));
@@ -418,10 +426,17 @@ class Rig {
       const q = new THREE.Quaternion().setFromAxisAngle(ax, ang * DEG * sgn);
       u.applyQuaternion(q); l.applyQuaternion(q);
     };
-    // shoulder shrug for overhead arms
+    // Retract the shoulder girdle during the initial set.
     for (const s of [1, 2]) {
       const u = this.dir([J['elbow' + s][0] - J['shoulder' + s][0], J['elbow' + s][1] - J['shoulder' + s][1]], LEN.ua * 1.0001, view, s);
-      const up = Math.max(0, u.y - 0.2);
+      // During the shoulder set the clavicles rotate down as the torso rises.
+      const up = opts.fixedBar
+        ? 0.78 - .29 * set - .49 * lift
+        : Math.max(0, u.y - 0.2);
+      if (set) {
+        const cl = b[bn('Clavicle', s)];
+        setWorldQ(cl, new THREE.Quaternion().setFromAxisAngle(Y, (s === 1 ? -1 : 1) * (set * 0.66 - lift * 0.42)).multiply(wquat(cl)));
+      }
       if (up > 0) {
         const cl = b[bn('Clavicle', s)];
         const axis = view === 'front' ? Z : Z; // raise clavicle in the frontal plane
@@ -434,6 +449,11 @@ class Rig {
       const vec = (a, c) => [J[c + s][0] - J[a + s][0], J[c + s][1] - J[a + s][1]];
       // legs
       const u = this.dir(vec('hip', 'knee'), LEN.th, view, s, 0, sg('L_th' + s)), l = this.dir(vec('knee', 'ankle'), LEN.sh, view, s, 0, sg('L_sh' + s));
+      if (opts.fixedBar) {
+        const angle = 18.8 * DEG - lean;
+        u.set((s === 1 ? 1 : -1) * .035, -Math.cos(angle), Math.sin(angle)).normalize();
+        l.copy(u).applyAxisAngle(X, 3 * DEG);
+      }
       turnOut(u, l, ...this.len['leg' + s], P0['ko' + s] || 0, s, latW);
       const h = this.legHinge(u, l);
       this.aim(bn('Thigh', s), u, h);
@@ -457,6 +477,7 @@ class Rig {
     const cA = corr(S.A.place), cB = S.u > 0 && S.B.place !== S.A.place ? corr(S.B.place) : cA;
     const c = cA.clone().lerp(cB, S.u);
     c.y += K * (J.air || 0);
+    if (opts.fixedBar) c.z -= 0.038 + 0.048 * set;
     this.root.position.copy(c);
     this.root.updateMatrixWorld(true);
     // floor clamp: pinned poses (lying, kneeling) were placed from 2D radii and could sink into the
@@ -471,10 +492,23 @@ class Rig {
       }
       if (low < 0) { this.root.position.y -= low; this.root.updateMatrixWorld(true); }
     }
+    // Keep the grip planted while the scapulae set. Solve the body's height
+    // from the fixed wrist, actual arm lengths and desired elbow extension.
+    if (opts.fixedBar) {
+      const [a,b] = this.len.arm1;
+      const wrist = this.map2(...C.spec.ik.hand1.slice(0,2), view, R2.hand, R3.hand, K*C.spec.ik.hand1[3]);
+      const shoulder = wpos(this.bones.Bip01_R_UpperArm);
+      const reach2 = a*a + b*b - 2*a*b*Math.cos((171 - 3*set)*DEG);
+      const drop = Math.sqrt(Math.max(0, reach2 - (wrist.x-shoulder.x)**2 - (wrist.z-shoulder.z)**2));
+      this.root.position.y += (wrist.y - drop - shoulder.y) * (1-lift)**6;
+      this.root.updateMatrixWorld(true);
+    }
     // ---- 3D IK for planted limbs
     for (const limb of J._limbs || []) {
       const tA = S.A.ik[limb], tB = S.u > 0 ? S.B.ik[limb] : tA;
-      this.solveIK(limb, tA, tB, S.u, view, footQ);
+      // The bar stays in world space even while the pelvis moves back.
+      const fixed = opts.fixedBar ? this.map2(tA[0], tA[1], view, R2.hand, R3.hand, K*tA[3]) : null;
+      this.solveIK(limb, tA, tB, S.u, view, footQ, fixed, lift);
     }
     // ---- hands & fingers
     const grips = opts.grips || {};
@@ -484,9 +518,7 @@ class Rig {
       else if (opts.gripType?.[s]) this.twistForearm(s, opts.gripType[s]);
       if (opts.fixedBar) {
         // Keep the knuckle line parallel to the bar even as the elbows flare.
-        const { fd, across } = this.pre['hand' + s];
-        const grip = basisQ(V(0, 1, 0.23), V(s === 1 ? -1 : 1, 0, 0));
-        setWorldQ(b[bn('Hand', s)], grip.multiply(basisQ(fd, across).invert()).multiply(this.handBindQ[s]));
+        setWorldQ(b[bn('Hand', s)], this.barOrientation(s));
       }
       this.curlFingers(s, grips[s] ? 1 : planted ? 0.08 : Math.max(0, Math.min(1, P0['gr' + s] ?? 0.32)));
     }
@@ -560,7 +592,7 @@ class Rig {
     return v;
   }
 
-  solveIK(limb, tA, tB, uu, view, footQ, tgt3 = null) {
+  solveIK(limb, tA, tB, uu, view, footQ, tgt3 = null, lift = 0) {
     const s = +limb.slice(-1), arm = limb.startsWith('hand'), b = this.bones;
     const [n1, n2, n3] = arm ? [bn('UpperArm', s), bn('Forearm', s), bn('Hand', s)] : [bn('Thigh', s), bn('Calf', s), bn('Foot', s)];
     const root = wpos(b[n1]), mid = wpos(b[n2]), end = wpos(b[n3]);
@@ -574,6 +606,11 @@ class Rig {
     const d = V().subVectors(tgt, root), dist = Math.min((l1 + l2) * 0.997, Math.max(Math.abs(l1 - l2) + 0.002, d.length()));
     const dir = d.normalize();
     const pole = V().subVectors(mid, root); pole.addScaledVector(dir, -pole.dot(dir));
+    if (arm && lift) {
+      const tucked = V(s === 1 ? -0.74 : 0.74, -1, 0);
+      tucked.addScaledVector(dir, -tucked.dot(dir)).normalize();
+      pole.normalize().lerp(tucked, lift);
+    }
     if (!arm) {
       // Knees only flex one way: the knee sits on the side dir × hipAxis of the hip→ankle line.
       // The 2D-derived knee can sit on either side when the leg is nearly straight (proportions
@@ -650,6 +687,12 @@ class Rig {
       f.bone.quaternion.copy(base).multiply(new THREE.Quaternion().setFromAxisAngle(Z, f.thumb ? a * 0.5 : a));
     }
     this.bones[bn('Hand', s)].updateMatrixWorld(true);
+  }
+
+  barOrientation(s) {
+    const { fd, across } = this.pre['hand' + s];
+    return basisQ(V(0, 1, 0.23), V(s === 1 ? -1 : 1, 0, 0))
+      .multiply(basisQ(fd, across).invert()).multiply(this.handBindQ[s]);
   }
 
   palm(s) { return this.bones[bn('Hand', s)].localToWorld(this.palmCenter[s].clone()); }
@@ -1247,7 +1290,7 @@ export function createFigure3D(container, exId, opts = {}) {
     // style 'anatomy': the sculpted muscle figure (js/anim3d/anatomy.js) on the same skeleton; the realistic mesh
     // stays only as an invisible shadow caster
     const studio = exId === 'pull-ups' && opts.style === 'studio';
-    const fitted = exId === 'pull-ups' && opts.style === 'fitted';
+    const fitted = exId === 'pull-ups' && (opts.style == null || opts.style === 'fitted');
     if (fitted) {
       const { mountFitted } = await import('./fitted.js');
       f.disposeStudio = await mountFitted(rig, scene, computeMuscleMask);
@@ -1353,7 +1396,7 @@ export function createFigure3D(container, exId, opts = {}) {
       rig.U.uPulse.value = 0.3 + 0.16 * Math.sin(f.t / 1800 * Math.PI * 2);
       if (studio || fitted) {
         // Match glow to the lift rather than an independent clock.
-        rig.U.uPulse.value = THREE.MathUtils.smoothstep(rig.point('pelvis').y, 1.54, 1.99);
+        rig.U.uPulse.value = THREE.MathUtils.smoothstep(rig.point('pelvis').y, 1.16, 1.59);
       }
       if (anat) anat.update(cam, { key, rim, fill });
       renderer.render(scene, cam);

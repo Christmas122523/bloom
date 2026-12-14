@@ -316,13 +316,14 @@ export const TRAIN = {
   // Real dead hang (arms straight, feet well off the floor, knees softly bent behind), shoulder blades
   // pull down first, then elbows drive to the ribs; chest to the bar with a slight lean back.
   'pull-ups': {
-    view: 'front', props: [{ type: 'bar', x1: -70, x2: 70, y: -260 }],
-    ik: { hand1: [-37, -256.7, 1, -4.4], hand2: [37, -256.7, -1, -4.4] }, poster: 2,
-    base: { L_sh: -0.92, L_th: 0.98, ft: 8, L_ft: 0.55 },
+    view: 'front', props: [{ type: 'bar', x1: -70, x2: 70, y: -219.8 }],
+    ik: { hand1: [-25.5, -217.8, 1, -1.65], hand2: [25.5, -217.8, -1, -1.65] }, poster: 2,
+    base: { th: -2, sh: -2, L_sh: 0.97, L_th: 0.97, ft: 8, L_ft: 0.55 },
     frames: [
-      { t: 1450, hold: 300, pin: ['pelvis', 0, -160], p: { th: -2, sh: -4, ua: 164, fa: 166, hd: 0, L_tor: -0.999 } },
-      { t: 250, pin: ['pelvis', 0, -164], p: { th: -2, sh: -4, ua: 158, fa: 168, hd: 0, L_tor: -0.998 } },
-      { t: 1000, hold: 250, pin: ['pelvis', 0, -208], p: { th: -2, sh: -4, ua: 70, fa: 170, hd: -6, bend: 0.3, L_tor: -0.975 } },
+      { t: 200, pin: ['pelvis', 0, -117.7], p: { ua: 164, fa: 166, hd: 0, L_tor: 0.997 } },
+      { t: 250, pin: ['pelvis', 0, -120.5], p: { ua: 158, fa: 168, hd: 0, L_tor: 0.998 } },
+      { t: 950, hold: 250, pin: ['pelvis', 0, -165], p: { ua: 70, fa: 170, hd: -4, L_tor: -0.996 } },
+      { t: 1550, pin: ['pelvis', 0, -120.5], p: { ua: 158, fa: 168, hd: 0, L_tor: 0.998 } },
     ],
   },
 
