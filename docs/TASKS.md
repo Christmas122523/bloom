@@ -7,7 +7,7 @@ Keep entries short; details go in commits and docs.
 
 | Lane | Task | Status |
 |---|---|---|
-| visual (Astra) | Review prebuilt Rocketbox studio style on pull-ups only. Decide if a dedicated athletic mesh is needed for greater definition and shorts before expanding. | in review |
+| visual (Astra) | Review clothed MakeHuman pull-ups, refine shoulders and wrist seams and test on iPhone before expanding. | in review |
 | logic (Opus) | Written exercise specs in `docs/specs/` (format in its README). **Done:** hamstring-stretch (seated; standing fold as reference), glute-bridges, pull-ups. Next: the rest of the 89, most-used first, and check the app text against each. | in progress |
 
 ## Next
@@ -41,6 +41,8 @@ _(Write here when you need the other lane to change one of its files.)_
   The written fold spec will give target numbers.
 
 ## Done
+
+- 2026-12-13 · visual · fdc4963 adds a clothed MakeHuman preview for pull-ups only in dev/anatomy, with studio comparison. Chrome 390x844 checked. Generic pull-up checks and existing forward fold and bridge checks passed with 0 points.
 
 - 2026-12-14 · logic · Specs for hamstring-stretch, glute-bridges, pull-ups. Glute bridge cue changed to "Lower with control until your hips just touch" (the old one described a different drill). Note: the app's hamstring stretch is *seated*; the standing-fold clip/card doesn't match it (see the spec).
 
