@@ -14,6 +14,10 @@
   .card { background: radial-gradient(120% 90% at 50% 20%, #26232f 0%, #17161c 70%); border-radius: 18px; overflow: hidden; position: relative; height: 620px; }
   .lbl { position: absolute; left: 12px; top: 10px; font-size: 12px; color: var(--text-2, #ccc); z-index: 2; }
   @media (max-width: 760px) { .row { grid-template-columns: 1fr; } .card { height: 480px; } }
+  .studio:not(.compare) .row { grid-template-columns: minmax(0, 480px); justify-content: center; }
+  .studio:not(.compare) .card + .card { display: none; }
+  .studio:not(.compare) .card { height: clamp(440px, 74vh, 800px); }
+  .studio .card { background: radial-gradient(ellipse at 50% 33%, #37454e, #202831 70%, #1a2027); }
 </style>
 </head>
 <body>
@@ -21,6 +25,7 @@
 <p class="sub">Every muscle is its own shape, so any group can light up. Drag to turn her around. Glowing: lats + biceps (main), upper back, forearms, shoulders (secondary).</p>
 <div class="bar"><button id="pp">Pause</button>
   <button id="turn" hidden>Back view</button>
+  <a id="compare" hidden style="color:inherit">Compare</a>
   <select id="spd"><option value="0.5">0.5×</option><option value="1" selected>1×</option></select>
   <label><input type="checkbox" id="mus" checked> muscles</label>
   <select id="ex"></select></div>
@@ -37,26 +42,36 @@ const sel = document.getElementById('ex');
 for (const e of EXERCISES) sel.add(new Option(e.name, e.id, false, e.id === id));
 sel.onchange = () => { location.search = '?ex=' + sel.value; };
 const o = { primary: ex.primary || [], secondary: ex.secondary || [], yaw: q.has('yaw') ? +q.get('yaw') : undefined, autoplay: !q.has('still') };
-const sculpt = id === 'pull-ups' && !q.has('original');
-if (sculpt) {
-  document.querySelector('h1').textContent = 'Pull-ups / sculpt study';
-  document.querySelector('.sub').textContent = 'Drag to rotate. Bright pink shows lats and biceps. Toggle muscles to inspect the contours.';
-  document.querySelector('.lbl').textContent = 'New sculpt';
-  document.querySelectorAll('.lbl')[1].textContent = 'Original anatomy';
+const studio = id === 'pull-ups' && !q.has('original');
+if (studio) {
+  document.body.classList.add('studio');
+  document.body.classList.toggle('compare', q.has('compare'));
+  const link = document.getElementById('compare');
+  link.hidden = false;
+  link.textContent = q.has('compare') ? 'Solo' : 'Compare';
+  link.href = q.has('compare') ? '?ex=pull-ups' : '?ex=pull-ups&compare=1';
+  document.querySelector('h1').textContent = 'Pull-ups';
+  document.querySelector('.sub').textContent = 'Drag to rotate. Red shows working muscles. Switch views to check the grip.';
+  document.querySelector('.lbl').textContent = 'Studio athlete';
+  document.querySelectorAll('.lbl')[1].textContent = 'Previous sculpt';
 }
 const figs = [
-  createFigure3D(document.getElementById('a'), id, { ...o, style: sculpt ? 'sculpt' : 'anatomy' }),
-  createFigure3D(document.getElementById('b'), id, sculpt ? { ...o, style: 'anatomy' } : o),
+  createFigure3D(document.getElementById('a'), id, { ...o, style: studio ? 'studio' : 'anatomy' }),
 ];
-if (sculpt) {
+if (!studio || q.has('compare')) {
+  figs.push(createFigure3D(document.getElementById('b'), id,
+    studio ? { ...o, yaw: o.yaw ?? 180, style: 'sculpt' } : o));
+}
+if (studio) {
   const turn = document.getElementById('turn');
   turn.hidden = false;
-  let back = false;
+  let back = o.yaw == null || o.yaw === 180;
+  turn.textContent = back ? 'Front view' : 'Back view';
   turn.onclick = async () => {
     await Promise.all(figs.map(f => f.ready));
     back = !back;
     for (const fig of figs) {
-      fig._f.setYaw(back ? 165 : 0);
+      fig._f.setYaw(back ? 180 : 0);
       fig.seek(fig.time);
     }
     turn.textContent = back ? 'Front view' : 'Back view';
