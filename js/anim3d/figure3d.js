@@ -375,7 +375,7 @@ class Rig {
           (C.frames[i+1].place.pin[2] - C.frames[i].place.pin[2]), 0, 1)
       : 0;
     const set = phase(0), lift = phase(1);
-    const lean = (4.5 - set - 8.6*lift) * DEG;
+    const lean = (4.5 - 1.52*set - 8.08*lift) * DEG;
     const tdir = s => opts.fixedBar ? V(0, Math.cos(lean), Math.sin(lean)) : this.dir(bez(s), 0, view, 1, 0, sg('L_tor'), Ltor);
     // torso + head
     this.aim('Bip01_Pelvis' + tk, tdir(0.02), ref);
@@ -429,18 +429,19 @@ class Rig {
     // Retract the shoulder girdle during the initial set.
     for (const s of [1, 2]) {
       const u = this.dir([J['elbow' + s][0] - J['shoulder' + s][0], J['elbow' + s][1] - J['shoulder' + s][1]], LEN.ua * 1.0001, view, s);
-      // During the shoulder set the clavicles rotate down as the torso rises.
+      // Depress the clavicles as the chest rises. A small side-specific
+      // correction offsets the rig's shoulder-height difference at the top.
       const up = opts.fixedBar
-        ? 0.78 - .29 * set - .49 * lift
+        ? 0.74 * (1 - set) - 0.40 * (set - lift) - lift * (s === 1 ? 0.13 : 0.59)
         : Math.max(0, u.y - 0.2);
       if (set) {
         const cl = b[bn('Clavicle', s)];
-        setWorldQ(cl, new THREE.Quaternion().setFromAxisAngle(Y, (s === 1 ? -1 : 1) * (set * 0.66 - lift * 0.42)).multiply(wquat(cl)));
+        setWorldQ(cl, new THREE.Quaternion().setFromAxisAngle(Y, (s === 1 ? -1 : 1) * (set * 0.64 - lift * 0.40)).multiply(wquat(cl)));
       }
-      if (up > 0) {
+      if (up !== 0) {
         const cl = b[bn('Clavicle', s)];
-        const axis = view === 'front' ? Z : Z; // raise clavicle in the frontal plane
-        const q = new THREE.Quaternion().setFromAxisAngle(axis, (s === 1 ? -1 : 1) * up * 16 * DEG);
+        // Signed rotation allows depression as well as elevation.
+        const q = new THREE.Quaternion().setFromAxisAngle(Z, (s === 1 ? -1 : 1) * up * 16 * DEG);
         setWorldQ(cl, q.multiply(wquat(cl)));
       }
     }
@@ -498,9 +499,9 @@ class Rig {
       const [a,b] = this.len.arm1;
       const wrist = this.map2(...C.spec.ik.hand1.slice(0,2), view, R2.hand, R3.hand, K*C.spec.ik.hand1[3]);
       const shoulder = wpos(this.bones.Bip01_R_UpperArm);
-      const reach2 = a*a + b*b - 2*a*b*Math.cos((171 - 3*set)*DEG);
+      const reach2 = a*a + b*b - 2*a*b*Math.cos((170.5 - 2.5*set)*DEG);
       const drop = Math.sqrt(Math.max(0, reach2 - (wrist.x-shoulder.x)**2 - (wrist.z-shoulder.z)**2));
-      this.root.position.y += (wrist.y - drop - shoulder.y) * (1-lift)**6;
+      this.root.position.y += (wrist.y - drop - shoulder.y) * (1-lift)**8;
       this.root.updateMatrixWorld(true);
     }
     // ---- 3D IK for planted limbs

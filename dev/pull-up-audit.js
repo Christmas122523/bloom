@@ -1,5 +1,6 @@
 // Geometry and targets for docs/specs/pull-ups.md. Distances in metres.
 // The bar is horizontal along world X. Read the actual prop, not a hand target.
+import { phases, derive, targets } from './spec-targets/pull-ups.mjs';
 import { Vector3 } from '../vendor/three/three.module.js';
 const pos = bone => bone.getWorldPosition(new Vector3());
 const delta = (a, b) => a.clone().sub(b);
@@ -128,6 +129,17 @@ export function pullChecks(S, compiled) {
     check('Lat shortening estimate (>= 0.25)', .0035*(bottom['arm'+s]-top['arm'+s]), '', .25, Infinity, 3, s);
     check('Biceps shortening estimate (>= 0.15)', .002*(bottom['elbow'+s]-top['elbow'+s]), '', .15, Infinity, 2, s);
   }
+  // Compare each shoulder with its own hang position. Absolute head-to-arm
+  // distance alone can pass even when the shoulder barely depresses.
+  const timed = frames.map((m, i) => ({ ...m, t: i * compiled.cycle / (frames.length - 1) / 1000 }));
+  const relative = derive(timed, phases(timed));
+  for (const row of targets.filter(r => r.id === 'shrugSet' || r.id === 'shrugTop')) {
+    for (const side of [1, 2]) {
+      const [low, high] = row.range;
+      check(row.label + ' (' + low + ' to ' + high + ')', relative[row.metric + side] * row.scale,
+        ' ' + row.unit, low, high, row.sev === 'must' ? 3 : 2, side);
+    }
+  }
   const moves = compiled.segs.filter(s => s.a !== s.b);
   let rise = 0;
   const setEnd = moves[0]?.dur ?? 0;
@@ -139,14 +151,9 @@ export function pullChecks(S, compiled) {
     rise = Math.max(rise, m.shoulderH - frames[0].shoulderH);
   }
   cm('Shoulder rise before elbows drop below 165 (3 to 6)', rise, 3, 6, 2);
-  // Hang, set, pull, top hold, controlled descent, shoulder release.
-  if (moves.length === 4 && moves.map(s => s.b).join() === '1,2,3,0') {
-    const [, pull, lower] = moves.map(s => s.dur / 1000);
-    check('Pull after shoulder set (0.8 to 1.2)', pull, ' s', .8, 1.2);
-    check('Descent (>= 1.3)', lower, ' s', 1.3, Infinity);
-    check('Descent / pull (>= 1.3)', lower / pull, 'x', 1.3, Infinity);
-  } else {
-    check('Review timing after phase layout change', moves.length, ' transitions', Infinity, Infinity);
+  // Use observed movement boundaries, including easing at each end.
+  for (const row of targets.filter(r => ['pullTime','lowerTime','lowerRatio'].includes(r.id))) {
+    check(row.audit, relative[row.metric], row.unit === 's' ? ' s' : 'x', ...row.range, 2);
   }
   return results;
 }

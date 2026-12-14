@@ -317,13 +317,13 @@ export const TRAIN = {
   // pull down first, then elbows drive to the ribs; chest to the bar with a slight lean back.
   'pull-ups': {
     view: 'front', props: [{ type: 'bar', x1: -70, x2: 70, y: -219.8 }],
-    ik: { hand1: [-25.5, -217.8, 1, -1.65], hand2: [25.5, -217.8, -1, -1.65] }, poster: 2,
+    ik: { hand1: [-25.1, -217.8, 1, -1.65], hand2: [25.1, -217.8, -1, -1.65] }, poster: 2,
     base: { th: -2, sh: -2, L_sh: 0.97, L_th: 0.97, ft: 8, L_ft: 0.55 },
     frames: [
       { t: 200, pin: ['pelvis', 0, -117.7], p: { ua: 164, fa: 166, hd: 0, L_tor: 0.997 } },
-      { t: 250, pin: ['pelvis', 0, -120.5], p: { ua: 158, fa: 168, hd: 0, L_tor: 0.998 } },
+      { t: 250, pin: ['pelvis', 0, -123.3], p: { ua: 158, fa: 168, hd: 0, L_tor: 0.998 } },
       { t: 950, hold: 250, pin: ['pelvis', 0, -165], p: { ua: 70, fa: 170, hd: -4, L_tor: -0.996 } },
-      { t: 1550, pin: ['pelvis', 0, -120.5], p: { ua: 158, fa: 168, hd: 0, L_tor: 0.998 } },
+      { t: 1550, pin: ['pelvis', 0, -123.3], p: { ua: 158, fa: 168, hd: 0, L_tor: 0.998 } },
     ],
   },
 
