@@ -7,13 +7,13 @@ Keep entries short; details go in commits and docs.
 
 | Lane | Task | Status |
 |---|---|---|
-| visual (Astra) | Review clothed MakeHuman pull-ups, refine shoulders and wrist seams and test on iPhone before expanding. | in review |
+| visual (Astra) | Hold rollout. Fix pull-up hang, shoulder set, grip spacing and finger contact, then clothing and highlights. | audit failed |
 | logic (Opus) | Written exercise specs in `docs/specs/` (format in its README). **Done:** hamstring-stretch (seated; standing fold as reference), glute-bridges, pull-ups. Next: the rest of the 89, most-used first, and check the app text against each. | in progress |
 
 ## Next
 
 - visual: apply the written-spec audit to the glute bridge, then all 89 exercises (cards first, then run).
-- visual: add a pull-up movement card and verify performance on iPhone.
+- visual: rerun `dev/movement-audit.html?style=fitted&items=pull-ups&tag=fullpull`, test all masks through clothing and verify on iPhone.
 - visual: turn `docs/specs/*.md` targets into audit cards. Specs mark metrics the audit lacks as **NEW** (elbow, symmetry, chinOverBar, sway, muscle-length estimates, etc.) with how to measure each.
 - both: decide per exercise whether motion comes from keyframes, Mixamo or video (the audit decides).
 
@@ -41,6 +41,8 @@ _(Write here when you need the other lane to change one of its files.)_
   The written fold spec will give target numbers.
 
 ## Done
+
+- 2026-12-13 / visual / 9705912 added pull-up checks. Fitted baseline FAIL 22 (12 of 41 outside target). Elbows 150 degrees, grip 71 cm, hand intrusion 13 mm. Glutes, hip flexors and secondary abs invisible in isolated mask tests. Corrected fold and bridge PASS 0 on existing rigs. No motion changes or logic requests.
 
 - 2026-12-13 · visual · a5ae53d adds a swept black bun to the fitted pull-up preview. Checked neck and shoulder clearance. Generic pull-up, corrected fold and bridge checks passed (0).
 
