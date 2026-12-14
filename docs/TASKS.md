@@ -42,6 +42,8 @@ _(Write here when you need the other lane to change one of its files.)_
 
 ## Done
 
+- 2026-12-13 · visual · a5ae53d adds a swept black bun to the fitted pull-up preview. Checked neck and shoulder clearance. Generic pull-up, corrected fold and bridge checks passed (0).
+
 - 2026-12-13 · visual · fdc4963 adds a clothed MakeHuman preview for pull-ups only in dev/anatomy, with studio comparison. Chrome 390x844 checked. Generic pull-up checks and existing forward fold and bridge checks passed with 0 points.
 
 - 2026-12-14 · logic · Specs for hamstring-stretch, glute-bridges, pull-ups. Glute bridge cue changed to "Lower with control until your hips just touch" (the old one described a different drill). Note: the app's hamstring stretch is *seated*; the standing-fold clip/card doesn't match it (see the spec).
