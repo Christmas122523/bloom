@@ -1,5 +1,6 @@
 // Settings (App design): profile, training defaults, equipment, player, backup.
 import * as store from '../store.js';
+import { saveBackup, backupAgeText } from '../backup.js';
 import {
   esc, icon, toast, confirmSheet, EQUIPMENT, LEVELS, switchHTML, paintRange, goBack,
 } from '../ui.js';
@@ -111,7 +112,7 @@ export function render(root) {
     <div class="group">
       <button type="button" class="row row-btn" data-export>
         <span class="row-ico" style="--c: var(--good)">${icon('download')}</span>
-        <span class="row-text"><span class="row-title">Back up my data</span><span class="row-sub">Saves a file with all your workouts &amp; ratings.</span></span>
+        <span class="row-text"><span class="row-title">Back up my data</span><span class="row-sub">Saves a file with all your workouts &amp; ratings. <span data-backup-age>${esc(backupAgeText(s))}</span>.</span></span>
         ${icon('chevron', 'row-chev')}
       </button>
       <button type="button" class="row row-btn" data-import>
@@ -193,21 +194,11 @@ export function render(root) {
   disc.addEventListener('change', () => set({ discovery: +disc.value }));
 
   $('[data-export]').addEventListener('click', async () => {
-    let text;
-    try { text = store.exportJSON(); } catch (e) { console.error(e); toast('Couldn’t create a backup'); return; }
-    const fname = `bloom-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    const file = typeof File === 'function' ? new File([text], fname, { type: 'application/json' }) : null;
-    const coarse = matchMedia('(pointer: coarse)').matches;
-    if (coarse && file && navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: 'Bloom backup' }); toast('Backup ready', { icon: 'check' }); return; }
-      catch (e) { if (e?.name === 'AbortError') return; }
-    }
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    const a = document.createElement('a');
-    a.href = url; a.download = fname;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    let ok;
+    try { ok = await saveBackup(); } catch (e) { console.error(e); toast('Couldn’t create a backup'); return; }
+    if (!ok) return;
     toast('Backup saved', { icon: 'check' });
+    const age = $('[data-backup-age]'); if (age) age.textContent = backupAgeText(store.getSettings());
   });
 
   const fileInput = $('[data-file]');

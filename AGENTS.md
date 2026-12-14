@@ -9,7 +9,7 @@ GitHub Pages from `main` (see README). Two assistants work on it in separate lan
 | Lane | Owner | Owns (edits freely) |
 |---|---|---|
 | **Animation, models & visuals** | Astra | everything that draws or moves the figure: `js/anim/` (keyframes, poses, body map), `js/anim3d/` (3D figure, muscle figure, retargeting), `models/`, the movement audit and its cards (`dev/movement-audit.*`, `dev/movement-cards.js`, `dev/audit*`), motion capture (`dev/mocap*`, `dev/video-mocap.html`, `dev/colab/`), visual dev pages, `css/` |
-| **Knowledge & app logic** | Claude Code | exercise knowledge and data (`js/data/` — exercises, cues, mistakes, muscles, workout content), workout building and app behaviour (`js/engine/`, `js/views/`, `js/app.js`, `js/store.js`, `js/ui.js`, `js/pwa.js`, `sw.js`), written exercise specs (`docs/specs/`), data checks (`dev/check-*.mjs`), number checks of audit results against specs (step 4 below) |
+| **Knowledge & app logic** | Claude Code | exercise knowledge and data (`js/data/` — exercises, cues, mistakes, muscles, workout content), workout building and app behaviour (`js/engine/`, `js/views/`, `js/app.js`, `js/store.js`, `js/backup.js`, `js/ui.js`, `js/pwa.js`, `sw.js`), written exercise specs (`docs/specs/`), data checks (`dev/check-*.mjs`), number checks of audit results against specs (step 4 below) |
 | **Shared, coordinate first** | both | `AGENTS.md`, `README.md`, `ARCHITECTURE.md`, `index.html`, `manifest.webmanifest` |
 
 Claude Code does **no** animation, model or visual work. Where knowledge meets animation, Claude writes the

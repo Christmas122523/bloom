@@ -28,6 +28,12 @@ Steps: spec (logic) → animate (visual) → audit (visual) → number check (lo
 
 _The user sets the order. Ask them which features matter most for her._
 
+- [x] Backup reminder on Today (after 2+ workouts, then every 14 days if she trained since; "Not now" = a week) and "Last backup" in Settings.
+- [x] 7-day hint on Today: least-worked muscles, or whole areas with no work, plus an optional "Focus on …" that only preselects the area.
+- [ ] Tips audit: check cues and mistakes for all 89 exercises.
+- later: progression paths for a few chosen exercises (e.g. pull-ups).
+- before the next deploy: run `node dev/stamp.mjs` so the service worker caches the new `js/backup.js` and `js/engine/balance.js` (stamp.mjs currently has Astra's uncommitted edits, so coordinate).
+
 ## Next
 
 - visual: apply the written-spec audit to the glute bridge, then all 89 exercises (cards first, then run).
@@ -72,6 +78,8 @@ _(Write here when you need the other lane to change one of its files.)_
   The written fold spec will give target numbers.
 
 ## Done
+
+- 2026-12-13 · logic · Backup reminder + last-backup line; 7-day least-worked hint on Today (`js/engine/balance.js`, `js/backup.js`, checks in `dev/check-balance.mjs`, 15 pass). Checked in the browser preview: hint, Focus button, Not now, Settings text, no console errors.
 
 - 2026-12-13 · logic · Specs with key poses: air-squats, push-ups, alt-reverse-lunges, jumping-jacks; pull-ups v2 (bar geometry, key poses, grip as a ratio, clearer shoulder-set and chin rows). Jumping jack cue → "Jump your feet out wider than your shoulders".
 

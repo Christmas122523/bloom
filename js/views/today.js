@@ -2,6 +2,8 @@
 import * as store from '../store.js';
 import { generateWorkout } from '../engine/generator.js';
 import { getExercise } from '../data/exercises.js';
+import { weekBalance, gapSentence } from '../engine/balance.js';
+import { backupDue, saveBackup, snoozeBackup } from '../backup.js';
 import {
   esc, icon, toast, confirmSheet, AREA_IDS, areaName, areaBlurb, HIIT_FORMATS,
   switchHTML, paintRange, unlockAudio, plural,
@@ -65,7 +67,10 @@ export function render(root) {
   const draft = store.getDraftPlan();
   const live = draft?.live && draft.live.planId === draft.id ? draft.live : null;
   const pinned = store.getPinned().map(getExercise).filter(Boolean);
-  const week = weekInfo(store.getHistory(), Math.max(1, +s.weeklyGoal || 3));
+  const history = store.getHistory();
+  const week = weekInfo(history, Math.max(1, +s.weeklyGoal || 3));
+  const bal = weekBalance(history);
+  const showBackup = !live && backupDue({ settings: s, history });
   const dateStr = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 
   const areaTile = (a, sel, group) => `
@@ -116,6 +121,22 @@ export function render(root) {
       </div>
       <p class="week-msg">${esc(week.msg)}</p>
     </section>
+
+    ${showBackup ? `
+      <section class="card backup-nudge" aria-label="Backup reminder">
+        <p><strong>Keep your progress safe.</strong> Your ${esc(plural(history.length, 'workout'))} live only on this phone. A backup file takes a few seconds.</p>
+        <div class="chip-row">
+          <button type="button" class="btn btn-primary btn-sm" data-backup>${icon('download')} Back up now</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-backup-later>Not now</button>
+        </div>
+      </section>` : ''}
+
+    ${bal.gaps.length ? `
+      <section class="pinned-hint week-gaps">
+        ${icon('leaf')}
+        <p>${esc(gapSentence(bal))}
+        ${bal.area ? `<button type="button" class="btn-link" data-gap-area="${esc(bal.area)}">Focus on ${esc(areaName(bal.area).toLowerCase())}</button>` : ''}</p>
+      </section>` : ''}
 
     <section class="block-q">
       <h2 class="q-title">How long have you got?</h2>
@@ -243,6 +264,31 @@ export function render(root) {
     $('.format-blurb').textContent = HIIT_FORMATS.find(f => f.id === c.format).blurb;
     remember();
   }));
+
+  $('[data-backup]')?.addEventListener('click', async () => {
+    let ok;
+    try { ok = await saveBackup(); } catch (e) { console.error(e); toast('Couldn’t create a backup'); return; }
+    if (!ok) return;
+    toast('Backup saved', { icon: 'check' });
+    $('.backup-nudge')?.remove();
+  });
+  $('[data-backup-later]')?.addEventListener('click', () => {
+    snoozeBackup(7);
+    $('.backup-nudge')?.remove();
+    toast('I’ll remind you next week');
+  });
+
+  $('[data-gap-area]')?.addEventListener('click', e => {
+    const a = e.currentTarget.dataset.gapArea;
+    c.strength = [a];
+    if (c.same) c.hiit = [a];
+    root.querySelectorAll('.area-tile').forEach(t => {
+      const list = t.dataset.group === 'strength' ? c.strength : c.hiit;
+      t.setAttribute('aria-pressed', String(list.includes(t.dataset.area)));
+    });
+    remember();
+    toast(`${areaName(a)} selected — change it any time`);
+  });
 
   $('[data-build]').addEventListener('click', async () => {
     unlockAudio();
