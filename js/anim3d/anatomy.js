@@ -116,6 +116,59 @@ const SIDE = [
 ];
 
 // ---------------------------------------------------------------------------------------------------------------
+// Pull-up study. Broad, flattened bellies follow the rib cage. Keep the outer
+// sweep clear of the spinal groove as the upper arms rotate overhead.
+const study = [
+  m(null, s('shin', 0.97), ['Ft', 12.5, 4, -3.4], 2.15, 2.6, 0, { k: 1.9 }),
+  m(null, ['S2', 5.3, 124.7, 7.9], ['S2', 6.2, 129, 7.2], 6, 5, 0.24, { n: [0, 0, 1], q: 0.79, egg: true, k: 3.6, zone: UP }),
+  m('lats', ['C', 8, 130, -11.8], s('uarm', 0.13, -1.4, -1), 2, 1.5, 1.2, { n: [0.4, 0, -1], q: 0.63, k: 1.8, zone: UP }),
+  m('lats', ['S1', 4, 120, -11.9], s('uarm', 0.1, -1.5, -1.6), 1.3, 1.3, 2.9, { n: [0.5, 0, -1], q: 0.52, k: 1.3, zone: UP }),
+  m('lats', ['S', 4, 108, -10], s('uarm', 0.12, -1, -2), 1, 1.3, 3.5, { n: [0.75, 0, -1], q: 0.55, k: 1.4, zone: UP }),
+  m('lats', ['S', 8, 102, -7.3], s('uarm', 0.13, -0.3, -1.7), 1.2, 1.4, 3.7, { n: [1, 0, -0.5], q: 0.58, k: 1.6, zone: UP, pk: 0.64 }),
+  m('upper-back', ['S2', 4, 134, -11.8], ['C', 13, 135, -10.4], 2, 2, 1.5, { n: [0, 0, -1], q: 0.62, k: 2, zone: UP }),
+  m('shoulders', ['C', 12.6, 139, -3], s('uarm', 0.43, 1, 1.2), 2.7, 1, 2, { k: 2.3, pk: 0.38 }),
+  m('shoulders', ['C', 16.8, 140, -6], s('uarm', 0.46, 0, 1.5), 3.5, 1.1, 2, { k: 2.1, pk: 0.35 }),
+  m('shoulders', ['C', 12, 138, -10], s('uarm', 0.41, -1.1, 1.2), 2.5, 1, 2.1, { k: 2.1, pk: 0.4 }),
+  // Flattened paired pads, with the lowest pair partly under the waistband.
+  ...[95, 102, 109, 116].map((y, i) => {
+    const bone = ['P', 'S', 'S1', 'S1'][i], z = [7.4, 7.3, 7.6, 7.9][i];
+    return m('abs', [bone, 3.1, y - 1.1, z], [bone, 3.3, y + 1.1, z], 2.9, 3, 0.16,
+      { n: [0, 0, 1], q: 0.61, egg: true, k: 0.82, zone: UP });
+  }),
+];
+
+function refine(d) {
+  if (d.a[0] === 'S1' && !d.g && d.b[0] === 'S1') return { ...d, k: 1.25, bu: 0.36 };
+  if (d.g === 'upper-back' && d.a[0] === 'N') return { ...d, ra: 1.35, k: 2.4 };
+  // Bridge the ankle to the instep when the feet point down in the hang.
+  if (d.a.seg === 'shin' && d.b.seg === 'shin' && !d.g && d.a.f === 0.04)
+    return { ...d, b: s('shin', 1.02), rb: 2.35, k: 2.1 };
+  if (d.a[0] === 'K') return { ...d, ra: 1.8, rb: 1.7, k: 2.4 };
+  if (d.cap) return { ...d, egg: true, k: 0.42 };
+  if (d.g === 'glutes') return { ...d, k: 4, bu: d.bu * 0.88 };
+  if (d.a.seg === 'thigh' && !d.g) return { ...d, ra: 6.3, k: 3 };
+  if (d.a[0] === 'P' && !d.g) return { ...d, ra: 14.6, rb: 14, q: 0.71, k: 4 };
+  if (d.a[0] === 'S2' && d.b[0] === 'C') return { ...d, zone: UP, k: 2.5 };
+  if (d.mat === MAT.cloth) return null;
+  if (d.a[0] === 'H' && !d.mat && d.b[0] === 'H') return null;
+  if (['lats', 'shoulders', 'abs'].includes(d.g)) return null;
+  if (d.g === 'chest') return { ...d, ra: 2.6, bu: 1.1, k: 2.3 };
+  if (d.g === 'biceps' || d.g === 'triceps') return { ...d, k: 1.8, bu: d.bu * 0.86 };
+  if (d.g === 'forearms') return { ...d, k: 1.5 };
+  if (d.g === 'lower-back') return { ...d, k: 2, bu: 0.2 };
+  if (d.g === 'obliques') return { ...d, k: 2.6, bu: 0.4 };
+  if (d.a.seg === 'uarm' && !d.g) return { ...d, ra: 3.6, rb: 2.9 };
+  if (!d.g && d.a[0] === 'S1' && d.b[0] === 'S2') return { ...d, ra: 11.9, rb: 13, k: 3.5 };
+  if (d.a[0] === 'S' && !d.g) return { ...d, ra: 10.6, rb: 11.1, q: 0.78 };
+  return d;
+}
+
+const headAndTop = [
+  m(null, ['H', 0, 158, -2], ['H', 0, 164, -2.6], 8.2, 8.5, 0, { n: [1, 0, 0], q: 0.81, k: 3, egg: true }),
+  m(null, ['H', 0, 153.6, 1], ['H', 0, 161, 1.3], 4.5, 6.6, 0.25, { n: [1, 0, 0], q: 0.86, k: 3, egg: true }),
+  m(null, ['S2', 0, 124, 6], ['S2', 0, 128, 6.4], 10.6, 10.9, 0, { n: [0, 0, 1], q: 0.45, zone: UP, k: 2.5, egg: true }),
+];
+
 const VERT = /* glsl */`
 out vec3 vWorld;
 void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
@@ -143,9 +196,24 @@ float sdPrim(vec3 p, int i) {
   float t = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);
   vec3 q = p - (a + ab * t);
   float pk = t3.y, tw = t < pk ? 0.5 * t / pk : 0.5 + 0.5 * (t - pk) / (1.0 - pk);
+#ifdef SCULPT
+  float r = mix(t0.w, t1.w, t) + t3.x * pow(max(0.0, sin(3.14159265 * tw)), 1.42);
+#else
   float r = mix(t0.w, t1.w, t) + t3.x * pow(sin(3.14159265 * tw), 0.85);
+#endif
   float qn = dot(q, t2.xyz);
   float d = (length(vec2(qn / t2.w, length(q - t2.xyz * qn))) - r) * t2.w;
+#ifdef SCULPT
+  // Ellipsoids avoid a crease where the cylinder meets its end caps.
+  if (T(4, i).w > 0.5) {
+    vec3 delta = p - a - 0.5 * ab;
+    float axis = dot(delta, normalize(ab));
+    float rad = mix(t0.w, t1.w, 0.5);
+    delta -= normalize(ab) * axis * (1.0 - rad / (0.5 * length(ab) + rad));
+    delta += t2.xyz * dot(delta, t2.xyz) * (1.0 / t2.w - 1.0);
+    d = (length(delta) - rad) * t2.w;
+  }
+#endif
   if (T(4, i).z > 0.5) { // hair cap: cut along the hairline
     vec3 b = (uMH * vec4(p, 1.0)).xyz;
     d = max(d, (dot(b - vec3(0.0, 163.6, 2.4), normalize(vec3(0.0, -0.62, 1.0)))) * 0.01);
@@ -173,6 +241,26 @@ vec3 calcNormal(vec3 p) {
   const vec2 e = vec2(1.0, -1.0) * 0.0006;
   return normalize(e.xyy * map(p + e.xyy) + e.yyx * map(p + e.yyx) + e.yxy * map(p + e.yxy) + e.xxx * map(p + e.xxx));
 }
+#ifdef SCULPT
+// Signed distances in bind centimetres. Blend the side panels into the
+// racerback and follow each leg independently below the seat.
+float garment(vec3 p) {
+  vec3 b = (uMS2 * vec4(p, 1.0)).xyz;
+  float x = abs(b.x);
+  float front = 133.8 + 0.092 * min(x*x, 64.0);
+  float rear = 121.8 + 8.0 * (1.0 - smoothstep(1.0, 7.5, x));
+  float neckline = mix(rear, front, smoothstep(-8.0, 3.0, b.z));
+  neckline -= smoothstep(-8.0, 3.0, b.z) * 0.095 * pow(max(0.0, x - 10.0), 2.0);
+  float armhole = mix(20.0, 9.3, smoothstep(119.0, 134.0, b.y));
+  float panel = min(neckline - b.y, max(122.0 - b.y, armhole - x));
+  float strap = 1.8 - abs(x - mix(2.1, 7.6, smoothstep(127.0, 140.0, b.y)));
+  float top = min(min(151.0 - b.y, b.y - 118.5), -smin(-panel, -min(strap, b.y - 127.0), 2.0));
+  vec3 h = (uMP * vec4(p, 1.0)).xyz;
+  vec3 t = ((h.x > 0.0 ? uMT1 : uMT2) * vec4(p, 1.0)).xyz;
+  float hem = mix(h.y, t.y, smoothstep(2.0, 9.0, abs(h.x))) - 76.5 + 0.12 * abs(h.x);
+  return max(top, min(101.0 - h.y - 0.13 * h.z, hem));
+}
+#else
 float braCover(vec3 b) {
   if (b.y < 118.6 || b.y > 143.5) return 0.0;
   float ax = abs(b.x);
@@ -194,6 +282,7 @@ float shortsCover(vec3 p) {
   float inner = clamp(-(abs(t.x) - 9.5) / 5.0, 0.0, 1.0);
   return t.y > 80.0 + 3.0 * inner ? 1.0 : 0.0;     // leg opening, higher on the inside
 }
+#endif
 float group(int i) { return T(3, i).w; }
 float glowOf(float g) {
   if (g < 0.0 || uShow < 0.5) return 0.0;
@@ -220,12 +309,44 @@ void main() {
   int id = mapId(p);
   vec4 t4 = T(4, id);
   float mat = t4.y, zone = t4.x;
+#ifdef SCULPT
+  vec3 hip = (uMP * vec4(p, 1.0)).xyz;
+  bool torso = zone > 0.5 || (hip.y < 105.0 && abs(hip.x) < 21.0)
+    || (hip.y < 151.0 && abs(hip.x) < 10.0);
+  float edge = torso && mat < 2.0 ? garment(p) : -10.0;
+  float cloth = smoothstep(-0.18, 0.18, edge);
+  vec3 base = mix(vec3(0.26, 0.265, 0.285), vec3(0.023, 0.022, 0.036), cloth);
+  float spec = mix(0.085, 0.032, cloth), shin = 23.0, wrap = 0.18;
+  // Simulated piping with a narrow contact shadow, plus a satin waistband.
+  float trim = smoothstep(0.0, 0.25, edge) * (1.0 - smoothstep(0.38, 0.64, edge));
+  base *= 1.0 - 0.23 * (1.0 - smoothstep(0.0, 0.62, abs(edge)));
+  base += vec3(0.048, 0.043, 0.062) * trim;
+  if (hip.y > 90.0 && hip.y < 105.0) base += vec3(0.014) * cloth * (1.0 - smoothstep(3.9, 4.2, edge));
+#else
   float cloth = mat == 1.0 ? 1.0 : 0.0;
   if (zone > 0.5 && mat == 0.0) cloth = max(braCover((uMS2 * vec4(p, 1.0)).xyz), shortsCover(p));
   vec3 base = vec3(0.60, 0.59, 0.63); float spec = 0.16, shin = 28.0, wrap = 0.35;
   if (cloth > 0.5) { base = vec3(0.075, 0.072, 0.09); spec = 0.18; shin = 18.0; wrap = 0.15; }
+#endif
   if (mat == 2.0) { base = vec3(0.016, 0.015, 0.018); spec = 0.45; shin = 40.0; wrap = 0.1; }
   if (mat == 3.0) { base = vec3(0.85, 0.32, 0.46); spec = 0.3; shin = 30.0; wrap = 0.2; }
+#ifdef SCULPT
+  // Blend muscle membership near intersections before shadow gathering
+  // replaces the camera ray's candidate list.
+  vec2 weights = vec2(0.0);
+  float sum = 0.0;
+  if (cloth < 1.0 && mat < 2.0 && uShow > 0.5) {
+    float nearest = sdPrim(p, id);
+    for (int j = 0; j < nc; j++) {
+      int i = cand[j];
+      float w = 1.0 - smoothstep(0.0, 0.012, sdPrim(p, i) - nearest);
+      float g = glowOf(group(i));
+      weights += w * vec2(step(0.9, g), g > 0.0 && g < 0.9 ? 1.0 : 0.0);
+      sum += w;
+    }
+    weights *= (1.0 - cloth) / max(sum, 0.001);
+  }
+#endif
   // ambient occlusion from the distance field: grooves between muscles darken
   float ao = 0.0, sc = 1.0;
   for (int j = 1; j <= 5; j++) { float h = 0.005 * float(j); ao += (h - map(p + n * h)) * sc; sc *= 0.72; }
@@ -245,11 +366,17 @@ void main() {
   col += vec3(0.6, 0.7, 1.0) * fr * 0.55 * clamp(dot(n, uRim) * 0.7 + 0.5, 0.0, 1.0);
   col *= mix(0.55, 1.0, ao);
   // muscle highlight (not through clothes)
+#ifdef SCULPT
+  float lit = (0.21 + dk * 0.82) * mix(0.45, 1.0, ao) * mix(0.55, 1.0, sh);
+  col = mix(col, uSC * lit, weights.y * 0.34);
+  col = mix(col, uPC * (lit + 0.08 + uPulse * 0.25), weights.x * 0.88);
+#else
   float gl = cloth > 0.5 || mat >= 2.0 ? 0.0 : glowOf(group(id));
   if (gl > 0.0) {
     vec3 gc = gl > 0.9 ? uPC : uSC;
     col = mix(col, gc * (0.35 + 0.75 * dk) * mix(0.55, 1.0, ao), 0.78 * gl) + gc * (0.10 + 0.16 * uPulse) * gl;
   }
+#endif
   gl_FragColor = vec4(col, 1.0);
   vec4 clip = uViewProj * vec4(p, 1.0);
   gl_FragDepth = clip.z / clip.w * 0.5 + 0.5;
@@ -258,7 +385,7 @@ void main() {
 }`;
 
 // ---------------------------------------------------------------------------------------------------------------
-export function createAnatomy(rig, U) {
+export function createAnatomy(rig, U, sculpt = false) {
   const b = rig.bones;
   rig.reset();
   rig.root.position.set(0, 0, 0); rig.root.quaternion.identity(); rig.root.updateMatrixWorld(true);
@@ -286,13 +413,15 @@ export function createAnatomy(rig, U) {
     prims.push({
       ba: A.bone, bb: B.bone, la: A.bone.worldToLocal(A.w.clone()), lb: B.bone.worldToLocal(B.w.clone()),
       ln: n.applyQuaternion(qA), q: d.q || 1, ra: d.ra * 0.01, rb: d.rb * 0.01, bu: d.bu * 0.01, pk: d.pk ?? 0.5,
-      k: (d.k ?? 1) * 0.01, g: d.g ? GI[d.g] : -1, zone: d.zone || 0, mat: d.mat || 0, cap: d.cap || 0,
+      k: (d.k ?? 1) * 0.01, g: d.g ? GI[d.g] : -1, zone: d.zone || 0, mat: d.mat || 0, cap: d.cap || 0, egg: d.egg ? 1 : 0,
       L0: A.w.distanceTo(B.w),
     });
   };
-  for (const d of MID) add(d, 1);
+  const middle = sculpt ? [...MID.map(refine).filter(Boolean), ...headAndTop] : MID;
+  const side = sculpt ? [...SIDE.map(refine).filter(Boolean), ...study] : SIDE;
+  for (const d of middle) add(d, 1);
   for (const sd of [1, -1]) {
-    for (const d of SIDE) add(d, sd);
+    for (const d of side) add(d, sd);
     // hand: palm + three-part fingers following the finger bones, so grips curl naturally
     const L = sd > 0 ? 'L' : 'R', hand = b[`Bip01_${L}_Hand`];
     const kn = V(); for (const i of [1, 2, 3, 4]) kn.add(wp(b[`Bip01_${L}_Finger${i}`])); kn.multiplyScalar(0.25);
@@ -326,7 +455,7 @@ export function createAnatomy(rig, U) {
     uKey: { value: V(0.4, 0.8, 0.4).normalize() }, uRim: { value: V(-0.5, 0.5, -0.7).normalize() }, uFill: { value: V(-0.7, 0.2, 0.6).normalize() },
     ...Object.fromEntries(Object.keys(regionBones).map(k => [k, { value: new THREE.Matrix4() }])),
   };
-  const material = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.BackSide });
+  const material = new THREE.ShaderMaterial({ defines: sculpt ? { SCULPT: 1 } : {}, glslVersion: THREE.GLSL3, uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.BackSide });
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
   mesh.frustumCulled = false; mesh.renderOrder = 1;
 
@@ -343,7 +472,7 @@ export function createAnatomy(rig, U) {
       const bu = p.bu * Math.min(1.55, Math.max(0.75, Math.sqrt(p.L0 / L)));   // shorter muscle -> fatter belly
       const R = Math.max(p.ra, p.rb) + bu + p.k + 0.004;
       c.addVectors(A, B).multiplyScalar(0.5);
-      data.set([A.x, A.y, A.z, p.ra, B.x, B.y, B.z, p.rb, n.x, n.y, n.z, p.q, bu, p.pk, p.k, p.g, p.zone, p.mat, p.cap, 0, c.x, c.y, c.z, L / 2 + R], o);
+      data.set([A.x, A.y, A.z, p.ra, B.x, B.y, B.z, p.rb, n.x, n.y, n.z, p.q, bu, p.pk, p.k, p.g, p.zone, p.mat, p.cap, p.egg || 0, c.x, c.y, c.z, L / 2 + R], o);
       bmin.min(V(c.x - L / 2 - R, c.y - L / 2 - R, c.z - L / 2 - R)); bmax.max(V(c.x + L / 2 + R, c.y + L / 2 + R, c.z + L / 2 + R));
     }
     tex.needsUpdate = true;

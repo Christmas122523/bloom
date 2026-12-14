@@ -12,6 +12,7 @@ import './before-specs.js';
 
 const q = new URLSearchParams(location.search);
 const TAG = q.get('tag') || 'test';
+const style = q.get('style') || undefined;
 const FILM = q.get('nofilm') !== '1';
 const N = 96;
 const stage = document.getElementById('stage'), status = document.getElementById('status'), out = document.getElementById('out');
@@ -155,7 +156,7 @@ async function film(item, cycle) {
   const g = cv.getContext('2d'); g.fillStyle = '#17151c'; g.fillRect(0, 0, cv.width, cv.height);
   for (let r = 0; r < yaws.length; r++) {
     stage.innerHTML = '';
-    const fig = createFigure3D(stage, item.id, { autoplay: false, interactive: false, yaw: yaws[r][0], ...src(item) });
+    const fig = createFigure3D(stage, item.id, { style, autoplay: false, interactive: false, yaw: yaws[r][0], ...src(item) });
     await fig.ready;
     if (item.clip) { fig._f.setYaw(yaws[r][0]); }
     const c = fig._f.renderer.domElement;
@@ -175,7 +176,7 @@ async function film(item, cycle) {
 async function auditOne(item) {
   const card = CARDS[item.card];
   stage.innerHTML = '';
-  const fig = createFigure3D(stage, item.id, { autoplay: false, interactive: false, ...src(item) });
+  const fig = createFigure3D(stage, item.id, { style, autoplay: false, interactive: false, ...src(item) });
   await fig.ready;
   const rig = fig._f.rig, cycle = fig.duration;
   // bind-pose axes (model faces +Z, up +Y) expressed in each bone's local frame

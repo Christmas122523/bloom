@@ -9,7 +9,7 @@
   body { margin: 0; padding: 14px; background: var(--bg, #111116); color: var(--text, #eee); font: 14px/1.4 system-ui, sans-serif; }
   h1 { font-size: 18px; margin: 0 0 2px; } .sub { color: var(--text-3, #999); margin: 0 0 12px; font-size: 13px; }
   .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
-  button, select { background: var(--surface-2, #23232c); color: inherit; border: 1px solid var(--line, #333); border-radius: 10px; padding: 7px 10px; font: inherit; }
+  button, select { background: var(--surface-2, #23232c); color: inherit; border: 1px solid var(--line, #333); border-radius: 10px; min-height: 44px; padding: 7px 10px; font: inherit; }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .card { background: radial-gradient(120% 90% at 50% 20%, #26232f 0%, #17161c 70%); border-radius: 18px; overflow: hidden; position: relative; height: 620px; }
   .lbl { position: absolute; left: 12px; top: 10px; font-size: 12px; color: var(--text-2, #ccc); z-index: 2; }
@@ -20,6 +20,7 @@
 <h1>Anatomy figure — prototype</h1>
 <p class="sub">Every muscle is its own shape, so any group can light up. Drag to turn her around. Glowing: lats + biceps (main), upper back, forearms, shoulders (secondary).</p>
 <div class="bar"><button id="pp">Pause</button>
+  <button id="turn" hidden>Back view</button>
   <select id="spd"><option value="0.5">0.5×</option><option value="1" selected>1×</option></select>
   <label><input type="checkbox" id="mus" checked> muscles</label>
   <select id="ex"></select></div>
@@ -36,7 +37,31 @@ const sel = document.getElementById('ex');
 for (const e of EXERCISES) sel.add(new Option(e.name, e.id, false, e.id === id));
 sel.onchange = () => { location.search = '?ex=' + sel.value; };
 const o = { primary: ex.primary || [], secondary: ex.secondary || [], yaw: q.has('yaw') ? +q.get('yaw') : undefined, autoplay: !q.has('still') };
-const figs = [createFigure3D(document.getElementById('a'), id, { ...o, style: 'anatomy' }), createFigure3D(document.getElementById('b'), id, o)];
+const sculpt = id === 'pull-ups' && !q.has('original');
+if (sculpt) {
+  document.querySelector('h1').textContent = 'Pull-ups / sculpt study';
+  document.querySelector('.sub').textContent = 'Drag to rotate. Bright pink shows lats and biceps. Toggle muscles to inspect the contours.';
+  document.querySelector('.lbl').textContent = 'New sculpt';
+  document.querySelectorAll('.lbl')[1].textContent = 'Original anatomy';
+}
+const figs = [
+  createFigure3D(document.getElementById('a'), id, { ...o, style: sculpt ? 'sculpt' : 'anatomy' }),
+  createFigure3D(document.getElementById('b'), id, sculpt ? { ...o, style: 'anatomy' } : o),
+];
+if (sculpt) {
+  const turn = document.getElementById('turn');
+  turn.hidden = false;
+  let back = false;
+  turn.onclick = async () => {
+    await Promise.all(figs.map(f => f.ready));
+    back = !back;
+    for (const fig of figs) {
+      fig._f.setYaw(back ? 165 : 0);
+      fig.seek(fig.time);
+    }
+    turn.textContent = back ? 'Front view' : 'Back view';
+  };
+}
 window.__figs = figs;
 // inspection helpers: close-up camera + save the canvas at full resolution (dev/audit/out/<name>.jpg)
 window.__look = (tx, ty, tz, yawDeg, dist, fov = 30, ms) => {
@@ -54,6 +79,7 @@ window.__shot = async name => {
 if (q.has('big')) document.getElementById('a').parentElement.style.height = '900px';
 Promise.all(figs.map(f => f.ready)).then(() => { window.__ready = true; });
 let playing = !q.has('still');
+document.getElementById('pp').textContent = playing ? 'Pause' : 'Play';
 document.getElementById('pp').onclick = e => { playing = !playing; figs.forEach(f => playing ? f.play() : f.pause()); e.target.textContent = playing ? 'Pause' : 'Play'; };
 document.getElementById('spd').onchange = e => figs.forEach(f => f.setSpeed(+e.target.value));
 document.getElementById('mus').onchange = e => figs.forEach(f => f.setShowMuscles(e.target.checked));

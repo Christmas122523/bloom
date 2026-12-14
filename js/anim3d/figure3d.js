@@ -482,6 +482,12 @@ class Rig {
       const planted = (J._limbs || new Set()).has('hand' + s) && !grips[s];
       if (planted) this.flattenHand(s, view);
       else if (opts.gripType?.[s]) this.twistForearm(s, opts.gripType[s]);
+      if (opts.fixedBar) {
+        // Keep the knuckle line parallel to the bar even as the elbows flare.
+        const { fd, across } = this.pre['hand' + s];
+        const grip = basisQ(V(0, 1, 0.23), V(s === 1 ? -1 : 1, 0, 0));
+        setWorldQ(b[bn('Hand', s)], grip.multiply(basisQ(fd, across).invert()).multiply(this.handBindQ[s]));
+      }
       this.curlFingers(s, grips[s] ? 1 : planted ? 0.08 : Math.max(0, Math.min(1, P0['gr' + s] ?? 0.32)));
     }
   }
@@ -1240,7 +1246,9 @@ export function createFigure3D(container, exId, opts = {}) {
     scene.add(rig.root);
     // style 'anatomy': the sculpted muscle figure (js/anim3d/anatomy.js) on the same skeleton; the realistic mesh
     // stays only as an invisible shadow caster
-    const anat = opts.style === 'anatomy' ? (await import('./anatomy.js')).createAnatomy(rig, rig.U) : null;
+    const sculpt = exId === 'pull-ups' && opts.style === 'sculpt';
+    const anat = sculpt || opts.style === 'anatomy'
+      ? (await import('./anatomy.js')).createAnatomy(rig, rig.U, sculpt) : null;
     if (anat) {
       scene.add(anat.mesh);
       rig.model.traverse(o => {
@@ -1256,7 +1264,7 @@ export function createFigure3D(container, exId, opts = {}) {
     if (f.dead) return;
     const { ups, grips, gripType } = mo ? { ups: [], grips: {}, gripType: {} } : buildProps(C, rig, scene);
     if (GRIP[exId]) { for (const s of [1, 2]) if (grips[s] || gripType[s]) gripType[s] = GRIP[exId]; }
-    const popts = { grips, gripType };
+    const popts = { grips, gripType, fixedBar: exId === 'pull-ups' };
 
     // framing: sample the cycle
     const box = new THREE.Box3();
@@ -1269,7 +1277,8 @@ export function createFigure3D(container, exId, opts = {}) {
       for (const s of [1, 2]) for (const n of ['Hand', 'Foot', 'Toe0', 'Calf', 'Forearm', 'UpperArm']) box.expandByPoint(wpos(rig.bones[bn(n, s)]));
       box.expandByPoint(wpos(rig.bones.Bip01_Head).add(V(0, 0.14, 0)));
     }
-    box.min.y = Math.min(box.min.y, 0);
+    // Frame the suspended athlete through the full rep without empty floor.
+    if (exId !== 'pull-ups') box.min.y = Math.min(box.min.y, 0);
     box.expandByScalar(0.12);
     const center = box.getCenter(V()), size = box.getSize(V());
     const side = C.view !== 'front';

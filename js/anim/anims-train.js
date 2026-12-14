@@ -317,12 +317,12 @@ export const TRAIN = {
   // pull down first, then elbows drive to the ribs; chest to the bar with a slight lean back.
   'pull-ups': {
     view: 'front', props: [{ type: 'bar', x1: -70, x2: 70, y: -260 }],
-    ik: { hand1: [-27, -258, 1, 0], hand2: [27, -258, -1, 0] }, poster: 2,
-    base: { L_sh: -0.92, L_th: 0.98 },
+    ik: { hand1: [-27, -256.7, 1, -4.4], hand2: [27, -256.7, -1, -4.4] }, poster: 2,
+    base: { L_sh: -0.92, L_th: 0.98, ft: 16, L_ft: 0.55 },
     frames: [
-      { t: 1450, hold: 300, pin: ['pelvis', 0, -159.6], p: { th: 2, sh: 2, ua: 164, fa: 166, hd: 0, L_tor: -0.999 } },
-      { t: 250, pin: ['pelvis', 0, -164.5], p: { th: 2, sh: 2, ua: 158, fa: 168, hd: 0, L_tor: -0.998 } },
-      { t: 900, ease: 'out', hold: 250, pin: ['pelvis', 0, -202], p: { th: 2, sh: 2, ua: 70, fa: 170, hd: -6, bend: 0.3, L_tor: -0.975 } },
+      { t: 1450, hold: 300, pin: ['pelvis', 0, -156.5], p: { th: 2, sh: 2, ua: 164, fa: 166, hd: 0, L_tor: -0.999 } },
+      { t: 250, pin: ['pelvis', 0, -161.5], p: { th: 2, sh: 2, ua: 158, fa: 168, hd: 0, L_tor: -0.998 } },
+      { t: 1000, hold: 250, pin: ['pelvis', 0, -208], p: { th: 2, sh: 2, ua: 70, fa: 170, hd: -6, bend: 0.3, L_tor: -0.975 } },
     ],
   },
 
