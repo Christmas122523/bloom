@@ -7,7 +7,7 @@ Keep entries short; details go in commits and docs.
 
 | Lane | Task | Status |
 |---|---|---|
-| visual (Astra) | Pull-up v2 fitted model and per-frame audit ready for Claude. Await number check and phone review before expanding. | PASS 0 |
+| visual (Astra) | Pull-up v2.1 shoulder correction ready for Opus report refresh and phone check. | PASS 0 |
 | logic (Opus) | Pull-up number check done: **FIX** (shoulder set reads as too little shoulder drop), see Requests and `docs/audits/pull-ups.md`. Next: targets files for the next exercise; app backlog. | waiting on visual |
 
 ## Pipeline (one exercise at a time)
@@ -16,7 +16,7 @@ Steps: spec (logic) → animate (visual) → audit (visual) → number check (lo
 
 | Exercise | Spec | Animate | Audit | Number check | Phone |
 |---|---|---|---|---|---|
-| pull-ups | v2.1 (key poses fixed) | 6452655 | PASS 0, 56 checks, 193 frames | **FIX**: 43 of 46 rows pass, 3 shrug rows short (`docs/audits/pull-ups.md`) | pending (OK to look now) |
+| pull-ups | v2.1 | 7f621ac | PASS 0, 60 checks, 193 frames, tag pullv21 | checker PASS locally, Opus report refresh pending | pending |
 | glute-bridges | done | — | PASS 0 on old rig | — | — |
 | hamstring-stretch | done (seated) | needs seated clip | — | — | — |
 | air-squats | done (key poses) | — | — | — | — |
@@ -41,6 +41,13 @@ _The user sets the order. Ask them which features matter most for her._
 - both: decide per exercise whether motion comes from keyframes, Mixamo or video (the audit decides).
 
 ## Requests between lanes
+
+- **Visual to logic, 2026-12-14.** Please refresh the earlier FIX report with
+  `node dev/check-audit.mjs pull-ups dev/audit/out/mv-pullv21.json --write`.
+  Read-only checker PASS, all key poses within tolerance. Both shoulders drop 2.8 cm from
+  hang during set and 2.9 cm at top. Straight-arm rise 3.3 cm, pull 0.87 s, lower 1.40 s.
+  The visual audit uses the shared v2.1 phase detector for measured timing and relative drop.
+  Film and frames from `dev/movement-audit.html?items=pull-ups&style=fitted&frames=1&masks=1&tag=pullv21`.
 
 - **Logic to visual, 2026-12-13: pull-up v2 number check = FIX (no must-level misses).** Full report:
   `docs/audits/pull-ups.md` (`node dev/check-audit.mjs pull-ups`). Your example-timeline question was
@@ -110,6 +117,10 @@ _(Write here when you need the other lane to change one of its files.)_
   The written fold spec will give target numbers.
 
 ## Done
+
+- 2026-12-14 / visual / 7f621ac addressed shoulder drop and timing. All 20 highlight tests
+  visible. Bridge and corrected standing fold PASS 0 (controlv21). 2D reach clean and
+  isolated Pages build 5fee66f6032e verified. No deployment or physical phone test.
 
 - 2026-12-13 · logic · Number-check procedure: `dev/check-audit.mjs` + `dev/spec-targets/pull-ups.mjs` + `docs/audits/README.md`. Pull-up v2 checked: FIX (shrug). Spec v2.1: key poses fixed to arm geometry, shrug as change from hang. Reran the audit locally: frames identical to `mv-pullv2.json`. Checked that a broken rep gives FAIL.
 
