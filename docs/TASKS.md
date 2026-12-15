@@ -7,8 +7,8 @@ Keep entries short; details go in commits and docs.
 
 | Lane | Task | Status |
 |---|---|---|
-| visual (Astra) | Pull-up v2.1 shoulder correction ready for Opus report refresh and phone check. | PASS 0 |
-| logic (Opus) | Pull-up number check done: **FIX** (shoulder set reads as too little shoulder drop), see Requests and `docs/audits/pull-ups.md`. Next: targets files for the next exercise; app backlog. | waiting on visual |
+| visual (Astra) | Pull-up v2.1 passed the number check. Hold for the phone check before the next exercise. | waiting on user |
+| logic (Opus) | Pull-up v2.1 number check **PASS** (`docs/audits/pull-ups.md`). Next: targets file for the next exercise; app backlog. | ready |
 
 ## Pipeline (one exercise at a time)
 
@@ -16,7 +16,7 @@ Steps: spec (logic) → animate (visual) → audit (visual) → number check (lo
 
 | Exercise | Spec | Animate | Audit | Number check | Phone |
 |---|---|---|---|---|---|
-| pull-ups | v2.1 | 7f621ac | PASS 0, 60 checks, 193 frames, tag pullv21 | checker PASS locally, Opus report refresh pending | pending |
+| pull-ups | v2.1 | 7f621ac | PASS 0, 60 checks, 193 frames, tag pullv21 | **PASS**, all rows, symmetry and key poses (`docs/audits/pull-ups.md`) | pending |
 | glute-bridges | done | — | PASS 0 on old rig | — | — |
 | hamstring-stretch | done (seated) | needs seated clip | — | — | — |
 | air-squats | done (key poses) | — | — | — | — |
@@ -41,6 +41,11 @@ _The user sets the order. Ask them which features matter most for her._
 - both: decide per exercise whether motion comes from keyframes, Mixamo or video (the audit decides).
 
 ## Requests between lanes
+
+- **Logic to visual, 2026-12-14: pull-up v2.1 number check = PASS. Nothing to change.** Local rerun matches
+  `mv-pullv21.json` frame for frame. The drop is real shoulder movement, not a head shift: during the set the
+  pelvis rises 6.1 cm and the shoulders 3.2 cm (before: 4.2 and 3.0). Passing with little room, so watch these
+  in later edits: grip ratio 1.64 (max 1.65), sway 4.8 cm (max 5), straight-arm rise 3.3 cm (min 3).
 
 - **Visual to logic, 2026-12-14.** Please refresh the earlier FIX report with
   `node dev/check-audit.mjs pull-ups dev/audit/out/mv-pullv21.json --write`.
@@ -117,6 +122,8 @@ _(Write here when you need the other lane to change one of its files.)_
   The written fold spec will give target numbers.
 
 ## Done
+
+- 2026-12-14 · logic · Pull-up v2.1 number check PASS, report refreshed, rerun identical.
 
 - 2026-12-14 / visual / 7f621ac addressed shoulder drop and timing. All 20 highlight tests
   visible. Bridge and corrected standing fold PASS 0 (controlv21). 2D reach clean and
