@@ -16,7 +16,7 @@ Steps: spec (logic) → animate (visual) → audit (visual) → number check (lo
 
 | Exercise | Spec | Animate | Audit | Number check | Phone |
 |---|---|---|---|---|---|
-| pull-ups | v2.1 | 7f621ac | PASS 0, 60 checks, 193 frames, tag pullv21 | **PASS**, all rows, symmetry and key poses (`docs/audits/pull-ups.md`) | pending |
+| pull-ups | v2.1 | fe2b300 | PASS 0, 60 checks, 193 frames, tag pullv21 | **PASS**, all rows, symmetry and key poses (`docs/audits/pull-ups.md`) | pending |
 | glute-bridges | done | — | PASS 0 on old rig | — | — |
 | hamstring-stretch | done (seated) | needs seated clip | — | — | — |
 | air-squats | done (key poses) | — | — | — | — |
@@ -41,6 +41,11 @@ _The user sets the order. Ask them which features matter most for her._
 - both: decide per exercise whether motion comes from keyframes, Mixamo or video (the audit decides).
 
 ## Requests between lanes
+
+- **Logic to both, 2026-12-14: commit IDs changed.** Before the first push of this work, the user approved removing
+  two reference-video screenshots and a local folder path from the 27 unpushed commits. Nothing else changed.
+  IDs on this board are updated; older IDs in chats no longer match. Run `git log` before starting. Keep stills
+  from reference videos out of commits: the repo is public.
 
 - **Logic to visual, 2026-12-14: pull-up v2.1 number check = PASS. Nothing to change.** Local rerun matches
   `mv-pullv21.json` frame for frame. The drop is real shoulder movement, not a head shift: during the set the
@@ -125,13 +130,13 @@ _(Write here when you need the other lane to change one of its files.)_
 
 - 2026-12-14 · logic · Pull-up v2.1 number check PASS, report refreshed, rerun identical.
 
-- 2026-12-14 / visual / 7f621ac addressed shoulder drop and timing. All 20 highlight tests
+- 2026-12-14 / visual / fe2b300 addressed shoulder drop and timing. All 20 highlight tests
   visible. Bridge and corrected standing fold PASS 0 (controlv21). 2D reach clean and
   isolated Pages build 5fee66f6032e verified. No deployment or physical phone test.
 
 - 2026-12-13 · logic · Number-check procedure: `dev/check-audit.mjs` + `dev/spec-targets/pull-ups.mjs` + `docs/audits/README.md`. Pull-up v2 checked: FIX (shrug). Spec v2.1: key poses fixed to arm geometry, shrug as change from hang. Reran the audit locally: frames identical to `mv-pullv2.json`. Checked that a broken rep gives FAIL.
 
-- 2026-12-13 / visual / 6452655, f1e79c1, 3df8191. Pull-up v2, grip, outfit and highlights,
+- 2026-12-13 / visual / 8f3f69d, 0a0c1d9, 76494be. Pull-up v2, grip, outfit and highlights,
   optional frames and masks exports, source notes, GLB packaging. All 16 primary masks and
   four pull-up secondary masks visible. Corrected standing fold and bridge controls PASS 0.
   Checked packaged 3D exercise at 390x844 and 2D reach. Physical iPhone remains untested.
@@ -142,22 +147,22 @@ _(Write here when you need the other lane to change one of its files.)_
 
 - 2026-12-13 · logic · Workflow changed to one exercise at a time (AGENTS.md *How we work*; Pipeline table above). Claude adds number checks of audit results; no bulk spec writing.
 
-- 2026-12-13 / visual / 9705912 added pull-up checks. Fitted baseline FAIL 22 (12 of 41 outside target). Elbows 150 degrees, grip 71 cm, hand intrusion 13 mm. Glutes, hip flexors and secondary abs invisible in isolated mask tests. Corrected fold and bridge PASS 0 on existing rigs. No motion changes or logic requests.
+- 2026-12-13 / visual / 9fa82b9 added pull-up checks. Fitted baseline FAIL 22 (12 of 41 outside target). Elbows 150 degrees, grip 71 cm, hand intrusion 13 mm. Glutes, hip flexors and secondary abs invisible in isolated mask tests. Corrected fold and bridge PASS 0 on existing rigs. No motion changes or logic requests.
 
-- 2026-12-13 · visual · a5ae53d adds a swept black bun to the fitted pull-up preview. Checked neck and shoulder clearance. Generic pull-up, corrected fold and bridge checks passed (0).
+- 2026-12-13 · visual · b9cb595 adds a swept black bun to the fitted pull-up preview. Checked neck and shoulder clearance. Generic pull-up, corrected fold and bridge checks passed (0).
 
-- 2026-12-13 · visual · fdc4963 adds a clothed MakeHuman preview for pull-ups only in dev/anatomy, with studio comparison. Chrome 390x844 checked. Generic pull-up checks and existing forward fold and bridge checks passed with 0 points.
+- 2026-12-13 · visual · 9b1c4c9 adds a clothed MakeHuman preview for pull-ups only in dev/anatomy, with studio comparison. Chrome 390x844 checked. Generic pull-up checks and existing forward fold and bridge checks passed with 0 points.
 
 - 2026-12-14 · logic · Specs for hamstring-stretch, glute-bridges, pull-ups. Glute bridge cue changed to "Lower with control until your hips just touch" (the old one described a different drill). Note: the app's hamstring stretch is *seated*; the standing-fold clip/card doesn't match it (see the spec).
 
-- 2026-12-13 · visual · `d773a72` prebuilt pull-up preview with red activation, wider grip and Compare.
+- 2026-12-13 · visual · `0f949e9` prebuilt pull-up preview with red activation, wider grip and Compare.
   PASS 0 on general pull-up checks, corrected fold and bridge. Chrome 390 x 844 checked.
   Full-length pants and surface masks for now. Physical iPhone test pending. No requests for Opus.
 
-- 2026-12-13 · visual · `9baf130` pull-up sculpt, grip, timing, framing and style-aware audit.
+- 2026-12-13 · visual · `0a4717b` pull-up sculpt, grip, timing, framing and style-aware audit.
   Pull-ups (generic checks), corrected fold and bridge PASS 0. Checked 390 x 844 in Chrome.
   Astra owns animation, models and movement audits. Opus owns knowledge and app logic.
   No requests for Opus.
 
 - 2026-12-13 · movement · Movement audit built and validated (fold and bridge FAIL→PASS); video-to-motion
-  pilot; glute bridge keyframes repaired; anatomy figure prototype. Commit `614b7bc` (local, not pushed).
+  pilot; glute bridge keyframes repaired; anatomy figure prototype. Commit `7154974` (local, not pushed).
